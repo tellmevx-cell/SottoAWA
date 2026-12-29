@@ -5,6 +5,7 @@ using AwAUI.Platform;
 using AwAUI.Shadcn;
 using AwAUI.UI;
 using SottoAwA.Core;
+using SottoAwA.Platform;
 using SottoAwA.UI;
 
 namespace SottoAwA;
@@ -15,6 +16,10 @@ public static class Program
 
     public static int Main(string[] args)
     {
+        // Fast-path: same-EXE short-lived PaddleOCR worker subprocess (0 UI/AwAUI overhead, 100% RAM reclaimed on exit)
+        if (args.Length >= 3 && args[0] == "--ocr-worker")
+            return PaddleOcrWorker.Run(args[1], args[2]);
+
         bool useGpu = Array.Exists(args, static a => a.Equals("--gpu", StringComparison.OrdinalIgnoreCase));
         StartMinimized = Array.Exists(args, static a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase));
 

@@ -222,32 +222,75 @@
             {
                 <div class="page-head flex flex-col gap-1">
                     <text class="page-title text-foreground">文字识别 (OCR)</text>
-                    <text class="text-xs text-muted-foreground">选择截图识别引擎；离线默认已开启 2.5× 超分去彩边，在线视觉模型可将准确率拉满</text>
+                    <text class="text-xs text-muted-foreground">推荐离线 PP-OCRv6 高精度引擎（零残留短命子进程 · 拖框期预热瞬出）</text>
                 </div>
 
                 <div class="settings-card flex flex-col rounded-xl">
                     <div class="setting-row flex items-center justify-between gap-4">
                         <div class="flex min-w-0 flex-1 flex-col gap-0.5">
                             <text class="row-title text-foreground">识别引擎</text>
-                            <text class="row-desc text-muted-foreground">支持本地离线增强 OCR 或在线视觉大模型</text>
+                            <text class="row-desc text-muted-foreground">按需选择本地 PP-OCRv6、Windows 内置或在线视觉大模型</text>
                         </div>
                         <Select Value="@OcrEngineMode" ValueChanged="v => OcrEngineMode = v">
-                            <SelectTrigger Class="w-44 justify-between h-8 text-xs bg-background">
+                            <SelectTrigger Class="w-48 justify-between h-8 text-xs bg-background">
                                 <text class="text-xs">@GetOcrModeLabel(OcrEngineMode)</text>
                             </SelectTrigger>
                             <SelectContent>
+                                <SelectItem Value="paddle">PaddleOCR 本地高精度 (推荐)</SelectItem>
                                 <SelectItem Value="windows">Windows 本地增强</SelectItem>
                                 <SelectItem Value="vision">在线视觉模型 (高精度)</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
 
-                    @if (OcrEngineMode == "windows")
+                    @if (OcrEngineMode == "paddle")
+                    {
+                        <div class="row-divider"></div>
+                        <div class="setting-row flex items-center justify-between gap-4">
+                            <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                                <text class="row-title text-foreground">模型档位</text>
+                                <text class="row-desc text-muted-foreground">纯 CPU AVX2/AVX-512 推理，空闲 30s 进程退出自动归还 100% 内存</text>
+                            </div>
+                            <Select Value="@PaddleOcrTier" ValueChanged="OnPaddleTierChanged">
+                                <SelectTrigger Class="w-48 justify-between h-8 text-xs bg-background">
+                                    <text class="text-xs">@GetPaddleTierLabel(PaddleOcrTier)</text>
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem Value="small">PP-OCRv6 Small · 25MB (推荐)</SelectItem>
+                                    <SelectItem Value="tiny">PP-OCRv6 Tiny · 5.5MB (极速)</SelectItem>
+                                    <SelectItem Value="cascade">双模型级联 · Tiny+Small</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+
+                        <div class="row-divider"></div>
+                        <div class="openai-form flex flex-col gap-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <text class="text-xs text-foreground">@PaddleModelStatus</text>
+                                <div class="flex items-center gap-1.5">
+                                    @if (PaddleModelReady && !PaddleDownloading)
+                                    {
+                                        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" @onclick="OnDeletePaddleModels">
+                                            清除缓存
+                                        </Button>
+                                    }
+                                    <Button Variant="@(PaddleModelReady ? ButtonVariant.Outline : ButtonVariant.Default)"
+                                            Size="ButtonSize.Sm"
+                                            Disabled="@PaddleDownloading"
+                                            @onclick="OnDownloadPaddleModel">
+                                        @(PaddleDownloading ? "下载中…" : (PaddleModelReady ? "重新下载" : "一键下载模型"))
+                                    </Button>
+                                </div>
+                            </div>
+                            <text class="text-xs text-muted-foreground">模型存放于本地 AppData，不增大主程序体积；未下载前截图将自动回退 Windows 本地增强。</text>
+                        </div>
+                    }
+                    else if (OcrEngineMode == "windows")
                     {
                         <div class="row-divider"></div>
                         <div class="openai-form flex flex-col gap-1.5">
-                            <text class="text-xs text-foreground">已启用：去 ClearType 彩边灰度化 · 2.5× 双三次放大 · 留白防裁切 · 英文自动双语路由</text>
-                            <text class="text-xs text-muted-foreground">提示：在 Windows「语言设置」补装英语 (en-US) 可进一步提升离线英文识别精度。</text>
+                            <text class="text-xs text-foreground">已启用：去 ClearType 彩边灰度化 · 并行 2.5× 放大 · 留白防裁切 · 英文自动双语路由</text>
+                            <text class="text-xs text-muted-foreground">零模型下载开销；若需更高英文/混排准确率，推荐切换至「PaddleOCR 本地高精度」。</text>
                         </div>
                     }
                     else
@@ -430,7 +473,11 @@
     [State] string _openAiModel = "gpt-4o-mini";
     [State] string _openAiMode = "translate";
     [State] string _openAiApiKey = string.Empty;
-    [State] string _ocrEngineMode = "windows";
+    [State] string _ocrEngineMode = "paddle";
+    [State] string _paddleOcrTier = "small";
+    [State] bool _paddleModelReady = false;
+    [State] bool _paddleDownloading = false;
+    [State] string _paddleModelStatus = string.Empty;
     [State] string _visionBaseUrl = "https://open.bigmodel.cn/api/paas/v4";
     [State] string _visionModel = "glm-4v-flash";
     [State] string _visionApiKey = string.Empty;
@@ -466,6 +513,8 @@
         OpenAiMode = s.OpenAiMode;
         OpenAiApiKey = store.OpenAiApiKey;
         OcrEngineMode = s.OcrEngineMode;
+        PaddleOcrTier = PaddleOcrModelManager.NormalizeTier(s.PaddleOcrTier);
+        RefreshPaddleModelState();
         VisionBaseUrl = s.VisionBaseUrl;
         VisionModel = s.VisionModel;
         VisionApiKey = store.VisionApiKey;
@@ -490,9 +539,70 @@
 
     private static string GetOcrModeLabel(string mode) => mode switch
     {
+        "paddle" => "PaddleOCR 本地高精度 (推荐)",
         "vision" => "在线视觉模型 (高精度)",
         _ => "Windows 本地增强",
     };
+
+    private static string GetPaddleTierLabel(string tier) => tier switch
+    {
+        "tiny" => "PP-OCRv6 Tiny · 5.5MB (极速)",
+        "cascade" => "双模型级联 · Tiny+Small",
+        _ => "PP-OCRv6 Small · 25MB (推荐)",
+    };
+
+    private void RefreshPaddleModelState()
+    {
+        PaddleModelReady = PaddleOcrModelManager.IsTierInstalled(PaddleOcrTier);
+        PaddleModelStatus = PaddleOcrModelManager.GetStatusText(PaddleOcrTier);
+    }
+
+    private void OnPaddleTierChanged(string tier)
+    {
+        PaddleOcrTier = PaddleOcrModelManager.NormalizeTier(tier);
+        if (!PaddleDownloading)
+            RefreshPaddleModelState();
+    }
+
+    private async void OnDownloadPaddleModel()
+    {
+        if (PaddleDownloading) return;
+        PaddleDownloading = true;
+        string tier = PaddleOcrTier;
+        PaddleModelStatus = "准备下载离线模型…";
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+            await PaddleOcrModelManager.DownloadTierAsync(tier, msg =>
+            {
+                Ctrl.PostToUi(() => PaddleModelStatus = msg);
+            }, cts.Token);
+
+            Ctrl.PostToUi(() =>
+            {
+                PaddleDownloading = false;
+                RefreshPaddleModelState();
+                FooterHint = "模型已下载就绪，点击「保存设置」即可启用";
+            });
+        }
+        catch (Exception ex)
+        {
+            Ctrl.PostToUi(() =>
+            {
+                PaddleDownloading = false;
+                PaddleModelStatus = "下载失败：" + ex.Message;
+            });
+        }
+    }
+
+    private void OnDeletePaddleModels()
+    {
+        if (PaddleDownloading) return;
+        Ctrl.PaddleOcr.StopWorkerNow();
+        PaddleOcrModelManager.DeleteAllModels();
+        RefreshPaddleModelState();
+        FooterHint = "已清除离线 OCR 模型缓存";
+    }
 
     private string GetHotKeyBoxText(string slot, string value)
     {
@@ -617,6 +727,7 @@
         OpenAiModel = OpenAiModel.Trim(),
         OpenAiMode = OpenAiMode,
         OcrEngineMode = OcrEngineMode,
+        PaddleOcrTier = PaddleOcrTier,
         VisionBaseUrl = VisionBaseUrl.Trim(),
         VisionModel = VisionModel.Trim(),
         OcrFallbackToLocal = OcrFallbackToLocal,

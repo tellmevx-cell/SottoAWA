@@ -24,6 +24,7 @@ public sealed class AppController : IDisposable
 
     public SettingsStore Store { get; }
     public TranslationOrchestrator Orchestrator { get; }
+    public PaddleOcrEngine PaddleOcr { get; } = new();
     public WindowsOcrEngine OcrEngine { get; } = new();
     public VisionOcrService VisionOcr { get; } = new();
 
@@ -444,6 +445,9 @@ public sealed class AppController : IDisposable
             ? _mainWindow.Platform.Screens.All.ToArray()
             : null;
 
+        // Speculatively pre-warm PaddleOCR worker during user drag gesture (eliminates perceived cold-start!)
+        _ = PrewarmOcrAsync();
+
         // Hide unpinned main window briefly so it doesn't obstruct any screen
         bool wasMainVisible = _mainWindow is { IsVisible: true, IsClosed: false };
         if (wasMainVisible && !IsPinned.Peek())
@@ -452,7 +456,7 @@ public sealed class AppController : IDisposable
         _ = Task.Run(async () =>
         {
             if (wasMainVisible && !IsPinned.Peek())
-                await Task.Delay(90);
+                await Task.Delay(16);
 
             List<CapturedMonitor> monitors;
             try
@@ -582,12 +586,44 @@ public sealed class AppController : IDisposable
     }
 
     /// <summary>
-    /// Unified OCR entry point: routes to configured Vision LLM (high-precision) or enhanced local Windows OCR,
-    /// with optional automatic fallback to local OCR if the online endpoint is unavailable.
+    /// Speculatively warms up the local PP-OCRv6 worker while the user drags the screenshot box.
+    /// </summary>
+    public Task PrewarmOcrAsync()
+    {
+        var s = Store.Settings;
+        if (string.Equals(s.OcrEngineMode, "paddle", StringComparison.OrdinalIgnoreCase) &&
+            PaddleOcrModelManager.IsTierInstalled(s.PaddleOcrTier))
+        {
+            return Task.Run(() => PaddleOcr.PrewarmAsync(s.PaddleOcrTier));
+        }
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Unified OCR entry point: routes to local PP-OCRv6 SIMD worker, Vision LLM, or enhanced Windows OCR,
+    /// with seamless automatic fallback so screenshot translation never breaks.
     /// </summary>
     public async Task<IReadOnlyList<OcrLine>> RecognizeImageAsync(Bitmap bitmap, CancellationToken ct = default)
     {
         var s = Store.Settings;
+        if (string.Equals(s.OcrEngineMode, "paddle", StringComparison.OrdinalIgnoreCase))
+        {
+            if (PaddleOcrModelManager.IsTierInstalled(s.PaddleOcrTier))
+            {
+                try
+                {
+                    return await PaddleOcr.RecognizeAsync(bitmap, s.PaddleOcrTier, ct);
+                }
+                catch (OperationCanceledException) { throw; }
+                catch
+                {
+                    if (!s.OcrFallbackToLocal) throw;
+                }
+            }
+            // Gracefully fall back to Windows OCR when model is not yet downloaded
+            return await OcrEngine.RecognizeAsync(bitmap, ct: ct);
+        }
+
         if (string.Equals(s.OcrEngineMode, "vision", StringComparison.OrdinalIgnoreCase))
         {
             try
@@ -598,7 +634,12 @@ public sealed class AppController : IDisposable
             catch
             {
                 if (!s.OcrFallbackToLocal) throw;
-                // Automatically fall back to enhanced local Windows OCR
+                if (PaddleOcrModelManager.IsTierInstalled(s.PaddleOcrTier))
+                {
+                    try { return await PaddleOcr.RecognizeAsync(bitmap, s.PaddleOcrTier, ct); }
+                    catch (OperationCanceledException) { throw; }
+                    catch { }
+                }
             }
         }
 
@@ -933,6 +974,7 @@ public sealed class AppController : IDisposable
         try { _trayIcon?.Dispose(); } catch { }
         _trayIcon = null;
 
+        try { PaddleOcr.Dispose(); } catch { }
         try { OcrEngine.Dispose(); } catch { }
         try { _appIconBitmap?.Dispose(); } catch { }
         _appIconBitmap = null;

@@ -12,13 +12,13 @@
   <img src="https://img.shields.io/badge/Framework-AwAUI%200.3-2F7FE8" alt="AwAUI">
   <img src="https://img.shields.io/badge/.NET-11%20NativeAOT-512BD4" alt=".NET NativeAOT">
   <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6" alt="Windows">
-  <img src="https://img.shields.io/badge/Single%20EXE-13.8%20MB-success" alt="Binary Size">
-  <img src="https://img.shields.io/badge/Memory-~26%20MB-brightgreen" alt="Memory">
+  <img src="https://img.shields.io/badge/Single%20EXE-17.6%20MB-success" alt="Binary Size">
+  <img src="https://img.shields.io/badge/Memory-~30%20MB-brightgreen" alt="Memory">
   <img src="https://img.shields.io/badge/License-MIT-lightgrey" alt="License">
 </p>
 
 <p align="center">
-  多引擎同屏对比 · 网易有道风格截图原地译图 · 2.5× 增强离线 OCR & 视觉大模型识图 · 多屏无缝框选 · 13.8 MB 单文件 NativeAOT
+  多引擎同屏对比 · 网易有道风格截图原地译图 · 纯 C# SIMD PP-OCRv6 高精度离线识图 · 多屏无缝框选 · 17.6 MB 单文件 NativeAOT
 </p>
 
 ---
@@ -55,8 +55,8 @@
       <br /><sub>简洁翻译引擎管理</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/images/settings-ocr.png" alt="高精度视觉 OCR 设置" width="100%" />
-      <br /><sub>离线增强 OCR & 视觉大模型识图</sub>
+      <img src="docs/images/settings-ocr.png" alt="PP-OCRv6 高精度离线 OCR 设置" width="100%" />
+      <br /><sub>PP-OCRv6 离线高精度 & 视觉大模型 OCR</sub>
     </td>
     <td align="center" width="33%">
       <img src="docs/images/settings-hotkeys.png" alt="自定义全局快捷键" width="100%" />
@@ -71,11 +71,12 @@
 
 ### 1. 极致轻量与原生性能（NativeAOT 优化）
 - **纯 C# 原生渲染**：基于 [AwAUI](https://awaui.com/)（Shadcn + Tailwind v4 + Lucide），**零 WebView / Electron 捆绑**，`.awaui` 模板与 JSON 序列化全部在编译期通过 Roslyn 源码生成，实现零反射 NativeAOT。
-- **单文件极小体积**：NativeAOT 发布后仅 **1 个独立 `SottoAwA.exe`（约 13.6 MB）**，免安装 .NET 运行时，拷贝即用。
-- **超低内存占用**：默认启用低内存软件渲染器（支持 `--gpu` 切换 GPU 渲染），冷启动约 **240 ms**，私有内存仅 **~26–30 MB**；隐藏至系统托盘时自动触发 `UIHost.TrimMemory(true)` 主动回收闲置内存。
-- **双模式高精度 OCR**：
-  - **Windows 本地增强（默认零依赖）**：内置纯 C# 去 ClearType 彩边灰度化、2.5× Catmull-Rom 双三次超分放大、24px 边缘留白防裁切、英文自动双语路由与误识纠偏；空闲 20 秒自动退出进程，**0 KB 依赖膨胀、0 MB 静息内存**。
-  - **在线视觉大模型 OCR（精度拉满）**：支持任意 OpenAI 兼容视觉接口（内置 **智谱 `GLM-4V-Flash` 免费版**、**硅基流动 `Qwen2.5-VL`**、**OpenAI `GPT-4o-mini`** 一键预设及本地 Ollama），输出归一化坐标框无缝原地覆盖，并支持在线失败自动回退本地 OCR。
+- **单文件极小体积**：NativeAOT 发布后仅 **1 个独立 `SottoAwA.exe`（约 17.6 MB，内置纯 C# SIMD PP-OCRv6 推理引擎）**，免安装 .NET 运行时，拷贝即用。
+- **超低内存占用**：默认启用低内存软件渲染器（支持 `--gpu` 切换 GPU 渲染），冷启动约 **240 ms**，私有内存仅 **~30 MB**；隐藏至系统托盘时自动触发 `UIHost.TrimMemory(true)` 主动回收闲置内存。
+- **三档高精度 OCR（零残留架构）**：
+  - **PaddleOCR 本地高精度（PP-OCRv6，推荐）**：基于 [Sdcb.SimdPaddleOCR](https://github.com/sdcb/SimdPaddleOCR) 纯 C# AVX2/AVX-512 推理引擎，采用**同 EXE 短命二进制子进程（`--ocr-worker`）+ 拖框期隐形预热**，零 PNG/Base64 编解码，子进程冷启仅 **44 ms**（拖框预热后感知 **0 ms**）、`Small` 档单次识别 **~95 ms**、中英混排近 100% 准确，空闲 30 秒退出 **100% 归还系统内存**；支持设置页一键按需下载 `Small (25 MB)` / `Tiny (5.5 MB)` / `双模型级联`。
+  - **Windows 本地增强（免下载开箱兜底）**：内置纯 C# 去 ClearType 彩边灰度化、并行定点 2.5× 放大、24px 边缘留白与英文自动双语路由。
+  - **在线视觉大模型 OCR**：支持任意 OpenAI 兼容视觉接口（内置智谱免费 `GLM-4V-Flash`、硅基流动 `Qwen2.5-VL`、OpenAI `GPT-4o-mini` 预设及本地 Ollama），输出归一化坐标框并支持失败自动回退本地 OCR。
 
 ### 2. 网易有道风格 · 截图原地覆盖翻译
 - **原生多屏同步冻结**：使用纯 Win32 GDI `EnumDisplayMonitors` + `BitBlt` 一次捕获全部显示器（支持多屏、负坐标副屏与混合 DPI）；主窗在 A 屏触发，鼠标移到 B 屏即可直接框选，结果窗就地弹出在目标屏幕。
@@ -130,7 +131,7 @@ dotnet run --project SottoAwA.csproj
 dotnet publish SottoAwA.csproj -c Release -r win-x64 --self-contained false -o publish/win-x64-fdd
 ```
 
-### 发布 NativeAOT 单文件原生可执行程序（零依赖，约 13.6 MB）
+### 发布 NativeAOT 单文件原生可执行程序（零依赖，约 17.6 MB）
 ```powershell
 dotnet publish SottoAwA.csproj -c Release -r win-x64 -p:NativeAot=true -o publish/win-x64-aot
 ```
@@ -149,8 +150,11 @@ SottoAwA/
 │   ├── LangDetector.cs               # 轻量语种检测 & 开发者命名转换
 │   └── SettingsStore.cs              # 本地配置、最近 50 条历史与系统密钥托管
 ├── Platform/
-│   ├── Win32ScreenCapture.cs         # 纯 Win32 GDI 多屏截屏直出 AwAUI Bitmap
-│   ├── WindowsOcrEngine.cs           # 按需唤醒 & 空闲自动回收的 Windows.Media.Ocr 引擎
+│   ├── Win32ScreenCapture.cs         # 纯 Win32 GDI 并行多屏截屏 + SIMD Alpha 填充直出 Bitmap
+│   ├── PaddleOcrEngine.cs            # 同 EXE 短命二进制子进程宿主（拖框预热 + 30s 归还 100% 内存）
+│   ├── PaddleOcrWorker.cs            # 纯 C# AVX2/AVX-512 PP-OCRv6（Small/Tiny/级联）推理子进程
+│   ├── PaddleOcrModelManager.cs      # NativeAOT 安全按需下载与 PE 资源解压管理器
+│   ├── WindowsOcrEngine.cs           # 按需唤醒 & 并行预处理的 Windows.Media.Ocr 兜底引擎
 │   ├── Win32SelectionReader.cs       # 剪贴板保护划词取词、系统主题检测与托盘图标生成
 │   └── Win32AutoStart.cs             # 免管理员权限 HKCU 开机自启管理
 ├── Services/

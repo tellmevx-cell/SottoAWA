@@ -12,13 +12,13 @@
   <img src="https://img.shields.io/badge/Framework-AwAUI%200.3-2F7FE8" alt="AwAUI">
   <img src="https://img.shields.io/badge/.NET-11%20NativeAOT-512BD4" alt=".NET NativeAOT">
   <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6" alt="Windows">
-  <img src="https://img.shields.io/badge/Single%20EXE-13.8%20MB-success" alt="Binary Size">
-  <img src="https://img.shields.io/badge/Memory-~26%20MB-brightgreen" alt="Memory">
+  <img src="https://img.shields.io/badge/Single%20EXE-17.6%20MB-success" alt="Binary Size">
+  <img src="https://img.shields.io/badge/Memory-~30%20MB-brightgreen" alt="Memory">
   <img src="https://img.shields.io/badge/License-MIT-lightgrey" alt="License">
 </p>
 
 <p align="center">
-  Multi-Engine Comparison · In-Place Screenshot Overlay · 2.5× Enhanced Local OCR & Vision LLM OCR · Multi-Monitor Snipping · 13.8 MB NativeAOT
+  Multi-Engine Comparison · In-Place Screenshot Overlay · Pure-C# SIMD PP-OCRv6 Local OCR · Multi-Monitor Snipping · 17.6 MB NativeAOT
 </p>
 
 ---
@@ -55,8 +55,8 @@
       <br /><sub>Clean translation provider toggles</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/images/settings-ocr.png" alt="High-accuracy Vision OCR settings" width="100%" />
-      <br /><sub>Enhanced Local OCR & Vision LLM OCR</sub>
+      <img src="docs/images/settings-ocr.png" alt="PP-OCRv6 High-Accuracy Local OCR Settings" width="100%" />
+      <br /><sub>PP-OCRv6 Local OCR & Vision LLM OCR</sub>
     </td>
     <td align="center" width="33%">
       <img src="docs/images/settings-hotkeys.png" alt="Custom hotkey recorder" width="100%" />
@@ -71,11 +71,12 @@
 
 ### 1. Ultra-Lightweight Native Performance (NativeAOT Ready)
 - **Pure C# Native UI**: Powered by [AwAUI](https://awaui.com/) (Shadcn + Tailwind v4 + Lucide) with **zero WebView / Electron overhead**. All `.awaui` templates and JSON DTOs are compile-time source-generated for 100% reflection-free NativeAOT.
-- **Single-File 13.6 MB Binary**: Publishes as a single self-contained `SottoAwA.exe` (~13.6 MB) with zero runtime prerequisites.
-- **Tiny Memory Footprint**: Uses a crisp low-memory software renderer by default (pass `--gpu` for GPU rendering), cold-starts in **~240 ms**, uses **~26–30 MB private RAM**, and proactively trims memory (`UIHost.TrimMemory(true)`) when hidden to the system tray.
-- **Dual-Mode High-Accuracy OCR**:
-  - **Enhanced Offline Windows OCR (Default)**: Pure-C# ClearType-free luminance grayscale, 2.5× Catmull-Rom bicubic upscaling, 24px adaptive border padding, automatic English dual-pass routing, and post-processing; auto-exits after 20s idle (**0 KB bloat, 0 MB idle RAM**).
-  - **Online Vision LLM OCR (Maximum Accuracy)**: Works with any OpenAI-compatible Vision endpoint (one-click presets for **Zhipu free `GLM-4V-Flash`**, **SiliconFlow `Qwen2.5-VL`**, **OpenAI `GPT-4o-mini`**, or local Ollama), parses normalized bounding boxes for in-place overlay, and automatically falls back to local OCR on network failure.
+- **Single-File 17.6 MB Binary**: Publishes as a single self-contained `SottoAwA.exe` (~17.6 MB, including the pure-C# SIMD PP-OCRv6 inference engine) with zero runtime prerequisites.
+- **Tiny Memory Footprint**: Uses a crisp low-memory software renderer by default (pass `--gpu` for GPU rendering), cold-starts in **~240 ms**, uses **~30 MB private RAM**, and proactively trims memory (`UIHost.TrimMemory(true)`) when hidden to the system tray.
+- **Three-Tier High-Accuracy OCR (Zero Idle RAM Overhead)**:
+  - **Local PP-OCRv6 SIMD (Recommended)**: Powered by [Sdcb.SimdPaddleOCR](https://github.com/sdcb/SimdPaddleOCR) (pure C# AVX2/AVX-512, zero native DLLs). Runs inside a **same-EXE short-lived binary pipe worker (`--ocr-worker`)** with **speculative drag-time pre-warming** — zero PNG/Base64 overhead, **44 ms** cold boot (**0 ms** perceived after pre-warm), **~95 ms** recognition with `Small` (0.58% CER), and **100% OS memory reclaim** on 30s idle exit. One-click on-demand download for `Small (25 MB)` / `Tiny (5.5 MB)` / `Cascade (Tiny+Small)`.
+  - **Enhanced Offline Windows OCR (Zero-Download Fallback)**: Pure-C# ClearType-free grayscale, parallel fixed-point 2.5× upscaling, 24px adaptive padding, and automatic English dual-pass routing.
+  - **Online Vision LLM OCR**: Works with any OpenAI-compatible Vision endpoint (one-click presets for Zhipu free `GLM-4V-Flash`, SiliconFlow `Qwen2.5-VL`, OpenAI `GPT-4o-mini`, or local Ollama) with automatic local OCR fallback.
 
 ### 2. In-Place Screenshot Overlay Translation
 - **Seamless Multi-Monitor Support**: Captures all displays simultaneously via pure Win32 GDI `EnumDisplayMonitors` + `BitBlt` (handles mixed DPI and negative secondary monitor coordinates). Trigger from Monitor A, move freely to Monitor B, snip immediately, and view the floating result right on Monitor B.
@@ -130,7 +131,7 @@ dotnet run --project SottoAwA.csproj
 dotnet publish SottoAwA.csproj -c Release -r win-x64 --self-contained false -o publish/win-x64-fdd
 ```
 
-### Publish NativeAOT Single-File (~13.6 MB, Zero Runtime Dependencies)
+### Publish NativeAOT Single-File (~17.6 MB, Zero Runtime Dependencies)
 ```powershell
 dotnet publish SottoAwA.csproj -c Release -r win-x64 -p:NativeAot=true -o publish/win-x64-aot
 ```

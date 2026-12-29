@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+using System.Threading.Tasks;
 using AwAUI;
 using AwAUI.Graphics;
 using AwAUI.Platform;
@@ -222,12 +224,29 @@ public static partial class Win32ScreenCapture
         if (descs.Count == 0)
             throw new InvalidOperationException("未检测到可用显示器");
 
-        var captured = new List<CapturedMonitor>(descs.Count);
+        var bitmaps = new Bitmap?[descs.Count];
         try
         {
-            foreach (var d in descs)
+            if (descs.Count == 1)
             {
-                var bitmap = BitBltRegion(d.PhysBounds.X, d.PhysBounds.Y, d.PhysBounds.Width, d.PhysBounds.Height);
+                var d = descs[0];
+                bitmaps[0] = BitBltRegion(d.PhysBounds.X, d.PhysBounds.Y, d.PhysBounds.Width, d.PhysBounds.Height);
+            }
+            else
+            {
+                Parallel.For(0, descs.Count, i =>
+                {
+                    var d = descs[i];
+                    bitmaps[i] = BitBltRegion(d.PhysBounds.X, d.PhysBounds.Y, d.PhysBounds.Width, d.PhysBounds.Height);
+                });
+            }
+
+            var captured = new List<CapturedMonitor>(descs.Count);
+            for (int i = 0; i < descs.Count; i++)
+            {
+                var d = descs[i];
+                var bitmap = bitmaps[i]!;
+                bitmaps[i] = null;
                 var matchedScreen = MatchAwScreen(awScreens, d);
 
                 Rect winBounds = matchedScreen is not null
@@ -261,7 +280,7 @@ public static partial class Win32ScreenCapture
         }
         catch
         {
-            foreach (var c in captured) c.Dispose();
+            foreach (var b in bitmaps) b?.Dispose();
             throw;
         }
     }
@@ -389,14 +408,40 @@ public static partial class Win32ScreenCapture
             int rowBytes = pw * 4;
             byte* srcBase = (byte*)bits;
 
+            var alphaMask256 = Vector256.Create(0xFF000000u).AsByte();
+            var alphaMask128 = Vector128.Create(0xFF000000u).AsByte();
+
             for (int y = 0; y < ph; y++)
             {
                 byte* srcRow = srcBase + (y * rowBytes);
                 var dstRow = bitmap.GetRow(y);
-                new ReadOnlySpan<byte>(srcRow, rowBytes).CopyTo(dstRow);
-                // Ensure alpha = 255 for opaque screen pixels
-                for (int i = 3; i < rowBytes; i += 4)
-                    dstRow[i] = 255;
+                fixed (byte* dstPtr = dstRow)
+                {
+                    int i = 0;
+                    if (Vector256.IsHardwareAccelerated)
+                    {
+                        for (; i <= rowBytes - 32; i += 32)
+                        {
+                            var v = Vector256.Load(srcRow + i);
+                            Vector256.BitwiseOr(v, alphaMask256).Store(dstPtr + i);
+                        }
+                    }
+                    if (Vector128.IsHardwareAccelerated)
+                    {
+                        for (; i <= rowBytes - 16; i += 16)
+                        {
+                            var v = Vector128.Load(srcRow + i);
+                            Vector128.BitwiseOr(v, alphaMask128).Store(dstPtr + i);
+                        }
+                    }
+                    for (; i < rowBytes; i += 4)
+                    {
+                        dstPtr[i] = srcRow[i];
+                        dstPtr[i + 1] = srcRow[i + 1];
+                        dstPtr[i + 2] = srcRow[i + 2];
+                        dstPtr[i + 3] = 255;
+                    }
+                }
             }
             bitmap.Invalidate();
             return bitmap;

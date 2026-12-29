@@ -55,11 +55,12 @@ jobs:
           body: |
             ## SottoAwA ${{ env.RELEASE_TAG }} (Windows x64 · NativeAOT)
 
-            - **单文件免安装**：内置全部依赖，无需安装 .NET 运行时，双击即用（约 13.8 MB，私有内存 ~26–30 MB）
-            - **双模式高精度 OCR**：
-              - 默认开启本地离线增强（去 ClearType 彩边灰度化 + 2.5× Catmull-Rom 双三次超分放大 + 24px 留白防裁切 + 英文自动双语路由）
-              - 支持「设置 → 文字识别」切换 **在线视觉大模型 OCR**（内置智谱免费 `GLM-4V-Flash`、硅基流动 `Qwen2.5-VL`、OpenAI `GPT-4o-mini` 快捷预设及本地 Ollama，失败自动回退本地 OCR）
-            - **核心亮点**：多引擎同屏对比（微软 Edge / 有道词典 / Google / Bilibili AI / OpenAI 兼容）、网易有道风格截图原地译图（多屏适配 + 左右对照 + 原文自由拖选复制）、自定义全局快捷键、免管理员开机静默自启
+            - **单文件免安装**：内置纯 C# SIMD PP-OCRv6 引擎与全部依赖，无需安装 .NET 运行时，双击即用（约 17.6 MB，静息私有内存 ~30 MB）
+            - **三档高精度 OCR（零残留短命子进程架构）**：
+              - **PaddleOCR 本地高精度（PP-OCRv6，推荐）**：同 EXE `--ocr-worker` 裸像素二进制管道 + 拖框期隐形预热，冷启仅 44 ms（预热后感知 0 ms）、单次识别 ~95 ms、中英混排近 100% 精准，空闲 30 秒进程退出 100% 归还系统内存；支持设置页一键按需下载 `Small (25 MB)` / `Tiny (5.5 MB)` / `双模型级联`
+              - **Windows 本地增强（免下载兜底）**：去 ClearType 彩边 + 并行 2.5× 放大 + 英文双语路由
+              - **在线视觉大模型 OCR**：内置智谱免费 `GLM-4V-Flash`、硅基流动 `Qwen2.5-VL`、OpenAI `GPT-4o-mini` 快捷预设及本地 Ollama，失败自动回退本地 OCR
+            - **核心亮点**：并行 SIMD 多屏截屏、多引擎同屏对比（微软 Edge / 有道词典 / Google / Bilibili AI / OpenAI 兼容）、网易有道风格截图原地译图（左右对照 + 原文自由拖选复制）、自定义全局快捷键、免管理员开机静默自启
           files: |
             release/SottoAwA-*.exe
             release/SottoAwA-*.zip

@@ -41,6 +41,7 @@
     <PackageReference Include="AwAUI.Shadcn" Version="0.3.28" />
     <PackageReference Include="AwAUI.Tailwind" Version="0.3.28" />
     <PackageReference Include="AwAUI.Icons.Lucide" Version="0.3.28" />
+    <PackageReference Include="Sdcb.SimdPaddleOCR" Version="3.0.0" />
     <PackageReference Include="AwAUI.DevTools" Version="0.3.28" Condition="'$(Configuration)' == 'Debug'" />
   </ItemGroup>
 </Project>

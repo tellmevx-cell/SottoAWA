@@ -160,8 +160,9 @@ public sealed class AppSettings
     public string OpenAiCustomPrompt { get; set; } = string.Empty;
     public string OpenAiApiKeyFallback { get; set; } = string.Empty;
 
-    // OCR engine settings ("windows" = enhanced local Windows OCR, "vision" = online OpenAI-compatible Vision LLM)
-    public string OcrEngineMode { get; set; } = "windows";
+    // OCR engine settings ("paddle" = local PP-OCRv6 SIMD worker, "windows" = enhanced local Windows OCR, "vision" = online Vision LLM)
+    public string OcrEngineMode { get; set; } = "paddle";
+    public string PaddleOcrTier { get; set; } = "small"; // small | tiny | cascade
     public string VisionBaseUrl { get; set; } = "https://open.bigmodel.cn/api/paas/v4";
     public string VisionModel { get; set; } = "glm-4v-flash";
     public string VisionApiKeyFallback { get; set; } = string.Empty;
