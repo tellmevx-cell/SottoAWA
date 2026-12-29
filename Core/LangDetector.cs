@@ -100,25 +100,24 @@ public static class NamingConverter
     private static List<string> ExtractAsciiWords(string input)
     {
         var result = new List<string>(6);
-        var sb = new StringBuilder(24);
-        foreach (char c in input)
+        int start = 0;
+        for (int i = 0; i < input.Length; i++)
         {
-            if (c is (>= 'A' and <= 'Z') or (>= 'a' and <= 'z') or (>= '0' and <= '9'))
+            char current = input[i];
+            if (!char.IsAsciiLetterOrDigit(current))
             {
-                if (char.IsUpper(c) && sb.Length > 0 && char.IsLower(sb[^1]))
-                {
-                    result.Add(sb.ToString().ToLowerInvariant());
-                    sb.Clear();
-                }
-                sb.Append(char.ToLowerInvariant(c));
+                if (i > start) result.Add(input[start..i].ToLowerInvariant());
+                start = i + 1;
+                continue;
             }
-            else if (sb.Length > 0)
-            {
-                result.Add(sb.ToString());
-                sb.Clear();
-            }
+            if (i == start || !char.IsAsciiLetterUpper(current)) continue;
+            bool startsWord = !char.IsAsciiLetterUpper(input[i - 1]) ||
+                (i + 1 < input.Length && char.IsAsciiLetterLower(input[i + 1]));
+            if (!startsWord) continue;
+            result.Add(input[start..i].ToLowerInvariant());
+            start = i;
         }
-        if (sb.Length > 0) result.Add(sb.ToString());
+        if (start < input.Length) result.Add(input[start..].ToLowerInvariant());
         return result;
     }
 

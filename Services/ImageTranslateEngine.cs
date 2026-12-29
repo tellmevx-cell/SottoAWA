@@ -69,8 +69,8 @@ public static class ImageTranslateEngine
 
             minX = Math.Clamp(minX, 0, bitmap.Width - 1);
             minY = Math.Clamp(minY, 0, bitmap.Height - 1);
-            int w = Math.Clamp(maxR - minX, 2, bitmap.Width - minX);
-            int h = Math.Clamp(maxB - minY, 2, bitmap.Height - minY);
+            int w = Math.Clamp(maxR - minX, 1, bitmap.Width - minX);
+            int h = Math.Clamp(maxB - minY, 1, bitmap.Height - minY);
             var box = new PixelRect(minX, minY, w, h);
 
             string joined = JoinLines(g);
@@ -150,7 +150,7 @@ public static class ImageTranslateEngine
                     try
                     {
                         var (translatedList, det) = await bp.TranslateBatchAsync(batch, sourceLang, resolvedTarget, ct);
-                        if (translatedList.Count == batch.Count)
+                        if (translatedList.Count == batch.Count && translatedList.All(t => !string.IsNullOrWhiteSpace(t)))
                         {
                             if (!string.IsNullOrEmpty(det)) detected = det;
                             for (int i = 0; i < batch.Count; i++)
@@ -163,7 +163,7 @@ public static class ImageTranslateEngine
                             break;
                         }
                     }
-                    catch (OperationCanceledException) { throw; }
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
                     catch
                     {
                         // Try next batch provider
@@ -185,9 +185,7 @@ public static class ImageTranslateEngine
         foreach (var batch in batches)
         {
             ct.ThrowIfCancellationRequested();
-            bool useIndexed = activeProvider.SupportsIndexedBatch && batch.Count > 1;
-            string input = FormatBatch(batch, useIndexed);
-            string? instruction = useIndexed ? IndexedBatchInstruction : null;
+            bool useIndexed = false;
 
             TranslationResult? res = null;
             Exception? lastErr = null;
@@ -195,12 +193,15 @@ public static class ImageTranslateEngine
             {
                 try
                 {
-                    var req = new TranslationRequest(input, sourceLang, resolvedTarget, instruction, AllowDictionary: false);
+                    useIndexed = provider.SupportsIndexedBatch && batch.Count > 1;
+                    string input = FormatBatch(batch, useIndexed);
+                    string? instruction = useIndexed ? IndexedBatchInstruction : null;
+                    var req = new TranslationRequest(input, sourceLang, resolvedTarget, instruction, AllowDictionary: false, Action: "translate");
                     res = await provider.TranslateAsync(req, null, ct);
                     activeProvider = provider;
                     break;
                 }
-                catch (OperationCanceledException) { throw; }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
                 catch (Exception ex)
                 {
                     lastErr = ex;
@@ -231,8 +232,9 @@ public static class ImageTranslateEngine
             foreach (int idx in missing)
             {
                 ct.ThrowIfCancellationRequested();
-                var singleReq = new TranslationRequest(batch[idx], sourceLang, resolvedTarget, null, AllowDictionary: false);
+                var singleReq = new TranslationRequest(batch[idx], sourceLang, resolvedTarget, null, AllowDictionary: false, Action: "translate");
                 var singleRes = await activeProvider.TranslateAsync(singleReq, null, ct);
+                if (string.IsNullOrWhiteSpace(singleRes.Text)) throw new InvalidOperationException("部分区域未返回译文，请重试");
                 ApplyToIndices(working, textToIndices[batch[idx]], singleRes.Text.Trim());
             }
 

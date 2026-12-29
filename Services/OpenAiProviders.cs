@@ -24,6 +24,9 @@ internal static class SseChatClient
         Action<string>? onStreamPartial,
         CancellationToken ct)
     {
+        using var timeout = NetworkGate.Begin(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(90));
+        ct = timeout.Token;
         payload.Stream = onStreamPartial is not null;
         string json = JsonSerializer.Serialize(payload, AppJsonContext.Default.OpenAiChatRequest);
 
@@ -55,20 +58,27 @@ internal static class SseChatClient
                 .GetProperty("message")
                 .GetProperty("content")
                 .GetString() ?? "";
+            if (string.IsNullOrWhiteSpace(content)) throw new InvalidOperationException("模型返回空内容");
             return content.Trim();
         }
 
         await using var respStream = await resp.Content.ReadAsStreamAsync(ct);
         using var reader = new StreamReader(respStream, Encoding.UTF8);
         var sb = new StringBuilder();
-        while (!ct.IsCancellationRequested)
+        bool finished = false;
+        while (true)
         {
             string? line = await reader.ReadLineAsync(ct);
-            if (line is null) break;
+            if (line is null)
+            {
+                if (!finished) throw new InvalidOperationException("输出流提前断开，请重试");
+                break;
+            }
             if (!line.StartsWith("data:", StringComparison.Ordinal)) continue;
 
             ReadOnlySpan<char> data = line.AsSpan(5).Trim();
-            if (data.IsEmpty || data.SequenceEqual("[DONE]")) break;
+            if (data.IsEmpty) continue;
+            if (data.SequenceEqual("[DONE]")) break;
 
             try
             {
@@ -78,6 +88,11 @@ internal static class SseChatClient
                     choices.GetArrayLength() > 0)
                 {
                     var choice = choices[0];
+                    if (choice.TryGetProperty("finish_reason", out var reason) && reason.ValueKind == JsonValueKind.String)
+                    {
+                        if (reason.GetString() == "length") throw new InvalidOperationException("输出超出模型长度限制，请缩短原文");
+                        finished = true;
+                    }
                     if (choice.TryGetProperty("delta", out var delta) &&
                         delta.TryGetProperty("content", out var contentEl) &&
                         contentEl.ValueKind == JsonValueKind.String)
@@ -85,15 +100,16 @@ internal static class SseChatClient
                         string piece = contentEl.GetString() ?? "";
                         if (piece.Length > 0)
                         {
+                            timeout.CancelAfter(TimeSpan.FromSeconds(30));
                             sb.Append(piece);
                             onStreamPartial?.Invoke(sb.ToString());
                         }
                     }
                 }
             }
-            catch
+            catch (JsonException ex)
             {
-                // Skip malformed partial SSE frame
+                throw new InvalidOperationException("模型响应格式异常，请重试", ex);
             }
         }
 
@@ -197,8 +213,16 @@ public sealed class OpenAiProvider : ITranslationProvider
         string model = string.IsNullOrWhiteSpace(settings.OpenAiModel) ? "gpt-4o-mini" : settings.OpenAiModel.Trim();
         string targetEn = Languages.GetEnglishName(request.TargetLang);
 
-        string systemPrompt = settings.OpenAiMode switch
+        string mode = request.Action == "default" ? settings.OpenAiMode : request.Action;
+        string systemPrompt = mode switch
         {
+            "name" => "Return one concise English identifier phrase, words separated by spaces, no punctuation or explanation.",
+            "commit" => "Write a concise Conventional Commits subject in English from the supplied diff or change notes. No Markdown.",
+            "comments" => $"Translate only code comments into {targetEn}. Preserve all code, identifiers, whitespace and string literals. Return raw code only.",
+            "error" => $"Explain this error in {targetEn}. Identify likely causes, distinguish uncertainty and suggest concise debugging steps. Preserve exact identifiers.",
+            "technical" => $"Explain this technical passage in {targetEn}. Preserve identifiers and code blocks. Provide a brief example when useful.",
+            "custom" when !string.IsNullOrWhiteSpace(settings.OpenAiCustomPrompt) => settings.OpenAiCustomPrompt.Replace("{target}", targetEn, StringComparison.Ordinal),
+            "custom" => throw new InvalidOperationException("请在翻译引擎设置中填写自定义提示词"),
             "polish" => "You are an expert editor. Polish and improve the user's text while preserving its original language and meaning. Output only the polished text.",
             "summarize" => $"You are a concise summarizer. Summarize the key points in {targetEn}. Output only the summary.",
             _ => $"You are a professional translator. Translate the user's text into {targetEn}. Output ONLY the translation without quotes, notes, or explanations.",
@@ -206,8 +230,8 @@ public sealed class OpenAiProvider : ITranslationProvider
 
         if (!string.IsNullOrWhiteSpace(request.CustomInstruction))
             systemPrompt += "\nAdditional constraint: " + request.CustomInstruction;
-        else if (!string.IsNullOrWhiteSpace(settings.OpenAiCustomPrompt))
-            systemPrompt += "\nAdditional instruction: " + settings.OpenAiCustomPrompt;
+        if (mode == "translate" && request.Action == "default" && !string.IsNullOrWhiteSpace(settings.OpenAiCustomPrompt))
+            systemPrompt += "\nAdditional instruction: " + settings.OpenAiCustomPrompt.Replace("{target}", targetEn, StringComparison.Ordinal);
 
         var payload = new OpenAiChatRequest
         {

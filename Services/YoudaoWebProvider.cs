@@ -46,6 +46,7 @@ public sealed class YoudaoWebProvider : ITranslationProvider
                 var dict = await LookupWordAsync(request.Text.Trim(), ct);
                 if (dict is not null) return dict;
             }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
             catch
             {
                 // Fall back to regular translation
@@ -176,7 +177,7 @@ public sealed class YoudaoWebProvider : ITranslationProvider
                 ConnectTimeout = TimeSpan.FromSeconds(5),
                 AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
             };
-            var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(12) };
+            var client = new HttpClient(new NetworkGate(handler)) { Timeout = TimeSpan.FromSeconds(12) };
 
             using (var homeReq = new HttpRequestMessage(HttpMethod.Get, HomeUrl))
             {

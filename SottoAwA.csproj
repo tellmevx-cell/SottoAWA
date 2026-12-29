@@ -2,6 +2,8 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net11.0</TargetFramework>
+    <Version>0.9.0</Version>
+    <DefineConstants Condition="'$(NativeAot)' == 'true'">$(DefineConstants);PORTABLE_AOT</DefineConstants>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>SottoAwA</RootNamespace>

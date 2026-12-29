@@ -56,7 +56,7 @@ If there is no text in the image, return [].
 
         string requestJson = BuildVisionRequestJson(effectiveModel, dataUrl);
 
-        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        using var cts = NetworkGate.Begin(ct);
         cts.CancelAfter(TimeSpan.FromSeconds(30));
 
         using var req = new HttpRequestMessage(HttpMethod.Post, endpoint)
@@ -71,7 +71,7 @@ If there is no text in the image, return [].
         {
             resp = await SharedHttp.Client.SendAsync(req, cts.Token);
         }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested && !NetworkGate.Offline)
         {
             throw new InvalidOperationException("视觉 OCR 请求超时");
         }

@@ -32,12 +32,12 @@ public interface IBatchTranslationProvider
 
 public static class SharedHttp
 {
-    public static readonly HttpClient Client = new(new SocketsHttpHandler
+    public static readonly HttpClient Client = new(new NetworkGate(new SocketsHttpHandler
     {
         PooledConnectionLifetime = TimeSpan.FromMinutes(3),
         ConnectTimeout = TimeSpan.FromSeconds(5),
         AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
-    })
+    }))
     {
         Timeout = TimeSpan.FromSeconds(25),
     };

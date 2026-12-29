@@ -3,131 +3,205 @@
     <div class="header-bar flex items-center justify-between px-3 py-1.5">
         <div class="drag-strip flex flex-1 items-center gap-2" @onpointerdown="OnHeaderPointerDown">
             <Svg Document="@BrandIcons.SottoMark" Class="brand-mark" />
-            <text class="text-xs font-medium text-muted-foreground">SottoAwA</text>
+            <text class="text-sm font-semibold text-foreground">SottoAwA</text>
         </div>
         <div class="flex items-center gap-0.5">
-            <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="h-6 w-6 rounded-md text-muted-foreground"
+            <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="h-7 w-7 rounded-md text-muted-foreground"
                     aria-label="截图翻译" @onclick="OnScreenshotClick">
                 <Svg Document="@BrandIcons.CropSnip" Class="w-3.5 h-3.5" />
             </Button>
-            <Button Variant="@(_showHistory ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.IconXs"
-                    Class="@(_showHistory ? "h-6 w-6 rounded-md bg-primary/15 text-primary" : "h-6 w-6 rounded-md text-muted-foreground")"
-                    aria-label="翻译历史" @onclick="OnToggleHistory">
-                <Icon Document="@LucideIcons.Clock" Size="14px" />
+            <Button Variant="@(_showHistory ? ButtonVariant.Default : ButtonVariant.Ghost)" Size="ButtonSize.IconXs"
+                    Class="@(_showHistory ? "h-7 w-7 rounded-md bg-primary text-primary-foreground" : "h-7 w-7 rounded-md text-muted-foreground")"
+                    Disabled="@WorkingWithImages" aria-label="翻译历史" @onclick="OnToggleHistory">
+                <Icon Document="@LucideIcons.Clock" Size="15px" />
             </Button>
-            <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="h-6 w-6 rounded-md text-muted-foreground"
+            <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="h-7 w-7 rounded-md text-muted-foreground"
                     aria-label="切换深浅主题" @onclick="OnToggleTheme">
                 @if (_isDark)
                 {
-                    <Icon Document="@LucideIcons.Sun" Size="14px" />
+                    <Icon Document="@LucideIcons.Sun" Size="15px" />
                 }
                 else
                 {
-                    <Icon Document="@LucideIcons.Moon" Size="14px" />
+                    <Icon Document="@LucideIcons.Moon" Size="15px" />
                 }
             </Button>
-            <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="h-6 w-6 rounded-md text-muted-foreground"
+            <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="h-7 w-7 rounded-md text-muted-foreground"
                     aria-label="设置" @onclick="OnOpenSettings">
-                <Icon Document="@LucideIcons.Settings" Size="14px" />
+                <Icon Document="@LucideIcons.Settings" Size="15px" />
             </Button>
             <Button Variant="@(_isPinned ? ButtonVariant.Default : ButtonVariant.Ghost)" Size="ButtonSize.IconXs"
-                    Class="@(_isPinned ? "h-6 w-6 rounded-md bg-primary text-primary-foreground shadow-xs" : "h-6 w-6 rounded-md text-muted-foreground")"
+                    Class="@(_isPinned ? "h-7 w-7 rounded-md bg-primary text-primary-foreground shadow-xs" : "h-7 w-7 rounded-md text-muted-foreground")"
                     aria-label="@(_isPinned ? "已置顶（点击取消置顶）" : "置顶窗口")" @onclick="OnTogglePin">
-                <Icon Document="@LucideIcons.Pin" Size="14px" />
+                <Icon Document="@LucideIcons.Pin" Size="15px" />
             </Button>
-            <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="h-6 w-6 rounded-md text-muted-foreground"
+            <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="h-7 w-7 rounded-md text-muted-foreground"
                     aria-label="隐藏到托盘 (Esc)" @onclick="OnCloseClick">
-                <Icon Document="@LucideIcons.X" Size="14px" />
+                <Icon Document="@LucideIcons.X" Size="15px" />
             </Button>
         </div>
     </div>
 
-    <!-- Borderless Source Composer -->
-    <div class="flex flex-col px-3.5 pb-2.5">
-        <textarea class="composer-input w-full"
-                  placeholder="输入或粘贴文本，按 Enter 翻译，Shift+Enter 换行…"
-                  @bind="Ctrl.SourceText"
-                  @onkeydown="OnComposerKeyDown"></textarea>
-
-        <!-- Language Bar & Source Actions -->
-        <div class="mt-2 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-1">
-                <Select Value="@_sourceLang" ValueChanged="OnSourceLangChanged">
-                    <SelectTrigger Class="h-7 px-2.5 text-xs bg-muted border-0 shadow-none rounded-md text-foreground">
-                        <text class="text-xs font-medium text-foreground">@GetSourceTriggerLabel()</text>
-                    </SelectTrigger>
-                    <SelectContent>
-                        @foreach (var lang in Languages.SourceList)
-                        {
-                            <SelectItem @key="lang.Code" Value="@lang.Code">@lang.Name</SelectItem>
-                        }
-                    </SelectContent>
-                </Select>
-
-                <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="swap-btn"
-                        aria-label="交换语言" @onclick="OnSwapLanguages">
-                    <Svg Document="@BrandIcons.SwapArrows" Class="w-3.5 h-3.5" />
-                </Button>
-
-                <Select Value="@_targetLang" ValueChanged="OnTargetLangChanged">
-                    <SelectTrigger Class="h-7 px-2.5 text-xs bg-muted border-0 shadow-none rounded-md text-foreground">
-                        <text class="text-xs font-medium text-foreground">@GetTargetTriggerLabel()</text>
-                    </SelectTrigger>
-                    <SelectContent>
-                        @foreach (var lang in Languages.TargetList)
-                        {
-                            <SelectItem @key="lang.Code" Value="@lang.Code">@lang.Name</SelectItem>
-                        }
-                    </SelectContent>
-                </Select>
+    @if (BatchVisible)
+    {
+        <div class="job-panel flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+                <text class="min-w-0 flex-1 text-sm font-medium text-foreground">@Ctrl.JobMessage.Value</text>
+                <div class="flex items-center gap-1">
+                    @if (Ctrl.BatchRunning.Value)
+                    {
+                        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" @onclick="OnStopJob">停止</Button>
+                    }
+                    else
+                    {
+                        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" @onclick="OnExport">导出 TXT</Button>
+                        <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Sm" @onclick="OnCloseBatch">完成</Button>
+                    }
+                </div>
             </div>
-
-            <div class="flex items-center gap-1">
-                @if (!string.IsNullOrEmpty(_sourceText))
-                {
-                    <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="icon-btn"
-                            aria-label="复制原文" @onclick="OnCopySource">
-                        @if (CopiedKey == "source")
-                        {
-                            <Icon Document="@LucideIcons.Check" Size="13px" />
-                        }
-                        else
-                        {
-                            <Icon Document="@LucideIcons.Copy" Size="13px" />
-                        }
-                    </Button>
-                    <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="icon-btn"
-                            aria-label="清空" @onclick="OnClearSource">
-                        <Icon Document="@LucideIcons.Trash2" Size="13px" />
-                    </Button>
-                }
-                <Button Variant="ButtonVariant.Default" Size="ButtonSize.IconXs" Class="submit-btn"
-                        Disabled="@string.IsNullOrWhiteSpace(_sourceText)"
-                        aria-label="翻译 (Enter)" @onclick="OnTranslateClick">
-                    <Icon Document="@LucideIcons.Send" Size="13px" />
-                </Button>
-            </div>
-        </div>
-
-        @if (!string.IsNullOrEmpty(_statusBanner))
-        {
-            <div class="mt-2 rounded-md bg-muted px-2.5 py-1.5">
+            @if (!string.IsNullOrEmpty(_statusBanner))
+            {
                 <text class="text-xs text-muted-foreground">@_statusBanner</text>
+            }
+        </div>
+    }
+    else if (Ctrl.Watching.Value)
+    {
+        <div class="job-panel flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+                <text class="min-w-0 flex-1 text-sm font-medium text-foreground">@Ctrl.JobMessage.Value</text>
+                <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" @onclick="OnStopJob">停止</Button>
             </div>
-        }
-    </div>
+            @if (_sourceText.Length > 0)
+            {
+                <textarea class="watch-source w-full" readonly aria-label="固定区域原文" value="@_sourceText"></textarea>
+                <div class="flex items-center justify-between gap-2">
+                    <text class="text-xs text-muted-foreground">@(Ctrl.LocalOcrText.Value ? "仅本地 OCR" : Ctrl.NetworkLabel.Value)</text>
+                    <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Xs" @onclick="OnCopySource">@(CopiedKey == "source" ? "已复制" : "复制原文")</Button>
+                </div>
+            }
+            else
+            {
+                <text class="text-sm text-muted-foreground">@(string.IsNullOrEmpty(_statusBanner) ? "正在本地识别…" : _statusBanner)</text>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="composer flex flex-col">
+            <div class="flex items-center justify-between gap-2">
+                <Select Value="@Ctrl.TextAction.Value" ValueChanged="OnActionChanged">
+                    <SelectTrigger Class="h-7 gap-2 px-2 text-xs bg-muted border-0 shadow-none rounded-md text-foreground">
+                        <text class="text-xs font-medium text-foreground">@ActionName()</text>
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem Value="default">多引擎翻译</SelectItem>
+                        <SelectItem Value="name">代码命名</SelectItem>
+                        <SelectItem Value="commit">生成 Git 提交说明</SelectItem>
+                        <SelectItem Value="comments">翻译代码注释</SelectItem>
+                        <SelectItem Value="error">分析报错</SelectItem>
+                        <SelectItem Value="technical">解释技术文档</SelectItem>
+                        <SelectItem Value="polish">润色</SelectItem>
+                        <SelectItem Value="summarize">总结</SelectItem>
+                        <SelectItem Value="custom">自定义提示词</SelectItem>
+                    </SelectContent>
+                </Select>
+                <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Xs" Class="h-7 px-1 text-muted-foreground" @onclick="OnOpenSettings">
+                    <text class="text-xs">@Ctrl.NetworkLabel.Value</text>
+                </Button>
+            </div>
+            <textarea class="composer-input w-full" aria-label="原文"
+                      placeholder="@ComposerHint()"
+                      value="@_sourceText"
+                      @oninput="OnComposerInput"
+                      @onkeydown="OnComposerKeyDown"></textarea>
 
-    <div class="divider-line w-full"></div>
+            <!-- Language Bar & Source Actions -->
+            <div class="mt-2 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1">
+                    <Select Value="@_sourceLang" ValueChanged="OnSourceLangChanged">
+                        <SelectTrigger Class="h-7 px-2.5 text-xs bg-muted border-0 shadow-none rounded-md text-foreground">
+                            <text class="text-xs font-medium text-foreground">@GetSourceTriggerLabel()</text>
+                        </SelectTrigger>
+                        <SelectContent>
+                            @foreach (var lang in Languages.SourceList)
+                            {
+                                <SelectItem @key="lang.Code" Value="@lang.Code">@lang.Name</SelectItem>
+                            }
+                        </SelectContent>
+                    </Select>
+
+                    <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="swap-btn"
+                            aria-label="交换语言" @onclick="OnSwapLanguages">
+                        <Svg Document="@BrandIcons.SwapArrows" Class="w-3.5 h-3.5" />
+                    </Button>
+
+                    <Select Value="@_targetLang" ValueChanged="OnTargetLangChanged">
+                        <SelectTrigger Class="h-7 px-2.5 text-xs bg-muted border-0 shadow-none rounded-md text-foreground">
+                            <text class="text-xs font-medium text-foreground">@GetTargetTriggerLabel()</text>
+                        </SelectTrigger>
+                        <SelectContent>
+                            @foreach (var lang in Languages.TargetList)
+                            {
+                                <SelectItem @key="lang.Code" Value="@lang.Code">@lang.Name</SelectItem>
+                            }
+                        </SelectContent>
+                    </Select>
+                </div>
+
+                <div class="flex items-center gap-1">
+                    @if (!string.IsNullOrEmpty(_sourceText))
+                    {
+                        <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="icon-btn"
+                                aria-label="复制原文" @onclick="OnCopySource">
+                            @if (CopiedKey == "source")
+                            {
+                                <Icon Document="@LucideIcons.Check" Size="13px" />
+                            }
+                            else
+                            {
+                                <Icon Document="@LucideIcons.Copy" Size="13px" />
+                            }
+                        </Button>
+                        <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="icon-btn"
+                                aria-label="清空" @onclick="OnClearSource">
+                            <Icon Document="@LucideIcons.Trash2" Size="13px" />
+                        </Button>
+                    }
+                    @if (IsTranslating)
+                    {
+                        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" @onclick="OnStopText">停止</Button>
+                    }
+                    else
+                    {
+                        <Button Variant="ButtonVariant.Default" Size="ButtonSize.Sm" Class="h-8 gap-1.5 px-3"
+                                Disabled="@(string.IsNullOrWhiteSpace(_sourceText))"
+                                aria-label="执行 (Enter)" @onclick="OnTranslateClick">
+                            <Icon Document="@LucideIcons.Send" Size="14px" />
+                            <text class="text-xs">@(Ctrl.TextAction.Value == "default" ? "翻译" : "执行")</text>
+                        </Button>
+                    }
+                </div>
+            </div>
+
+            @if (!string.IsNullOrEmpty(_statusBanner))
+            {
+                <div class="mt-2 rounded-md bg-muted px-2.5 py-1.5">
+                    <text class="text-xs text-muted-foreground">@_statusBanner</text>
+                </div>
+            }
+        </div>
+    }
 
     <!-- Scrollable Results / History / Empty State -->
-    <div class="results-scroll flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 py-3">
+    <div class="results-scroll flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-5 pb-2">
         @if (_showHistory)
         {
             <div class="flex items-center justify-between">
                 <text class="text-xs font-medium text-muted-foreground">最近翻译 (@_history.Count)</text>
                 @if (_history.Count > 0)
                 {
-                    <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Xs" @onclick="OnClearHistory">清空历史</Button>
+                    <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Xs" @onclick="OnClearHistory">@(ConfirmHistory ? "确认清空" : "清空历史")</Button>
                 }
             </div>
 
@@ -153,41 +227,65 @@
                 }
             }
         }
-        else if (_cards.Count == 0)
+        else if (BatchVisible)
         {
-            <div class="flex flex-1 flex-col justify-between gap-3 pt-1 pb-1">
-                <div class="flex w-full flex-col gap-2">
-                    <div class="quick-action-card flex items-center justify-between rounded-lg px-3.5 py-3"
-                         @onclick="OnScreenshotClick">
-                        <div class="flex items-center gap-2.5">
-                            <div class="quick-icon-wrap flex items-center justify-center rounded-md">
-                                <Svg Document="@BrandIcons.CropSnip" Class="w-4 h-4" />
-                            </div>
-                            <div class="flex flex-col gap-0.5">
-                                <text class="text-sm font-medium text-foreground">截图翻译</text>
-                                <text class="text-xs text-muted-foreground">框选屏幕任意区域，原地覆盖译文或左右对照</text>
-                            </div>
-                        </div>
-                        <Badge Variant="BadgeVariant.Outline">@_screenshotHotKey</Badge>
+            @foreach (var page in Ctrl.Pages.Value)
+            {
+                <div @key="page" class="result-card flex flex-col gap-2 py-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <text class="text-sm font-medium text-foreground">@Truncate(page.Name, 36)</text>
+                        <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Xs" Disabled="@(page.Source.Length == 0)"
+                                @onclick="() => CopyPage(page)">@(CopiedKey == page.Name ? "已复制" : "复制")</Button>
                     </div>
-
-                    <div class="quick-action-card flex items-center justify-between rounded-lg px-3.5 py-3"
-                         @onclick="OnScreenshotBubbleClick">
-                        <div class="flex items-center gap-2.5">
-                            <div class="quick-icon-wrap flex items-center justify-center rounded-md">
-                                <Svg Document="@BrandIcons.ScanText" Class="w-4 h-4" />
-                            </div>
-                            <div class="flex flex-col gap-0.5">
-                                <text class="text-sm font-medium text-foreground">截图识字并对比</text>
-                                <text class="text-xs text-muted-foreground">本地离线 OCR 识别后送入多引擎同屏对比</text>
-                            </div>
-                        </div>
-                        <Badge Variant="BadgeVariant.Outline">离线 OCR</Badge>
-                    </div>
+                    <text class="result-text text-muted-foreground">@page.Source</text>
+                    @if (page.Error is not null)
+                    {
+                        <text class="text-sm text-destructive">@page.Error</text>
+                    }
+                    else if (page.Translation.Length > 0)
+                    {
+                        <text class="result-text text-foreground">@page.Translation</text>
+                    }
                 </div>
-
-                <div class="flex items-center justify-center pt-2">
-                    <text class="text-xs text-muted-foreground">@_hotKeyStatus</text>
+            }
+        }
+        else if (_cards.Count == 0 && !Ctrl.Watching.Value)
+        {
+            <div class="flex flex-col gap-1">
+                <div class="flex items-center justify-between pb-1">
+                    <text class="text-sm font-medium text-foreground">屏幕与图片</text>
+                    @if (CanTranslateImages() && Ctrl.Store.Settings.ScreenshotMode != "bubble")
+                    {
+                        <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Xs" Class="text-muted-foreground" @onclick="OnScreenshotBubbleClick">截图后多引擎对比</Button>
+                    }
+                </div>
+                <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Sm" Class="h-12 w-full justify-start gap-3 px-2" @onclick="OnScreenshotClick">
+                    <Svg Document="@BrandIcons.CropSnip" Class="w-4 h-4 text-primary" />
+                    <text class="text-sm font-medium">@ScreenshotLabel()</text>
+                    <div class="flex-1"></div>
+                    <text class="text-xs text-muted-foreground">@_screenshotHotKey</text>
+                </Button>
+                @if (CanTranslateImages() && Ctrl.Store.Settings.ScreenshotMode != "ocr")
+                {
+                    <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Sm" Class="h-12 w-full justify-start gap-3 px-2" @onclick="OnExtract">
+                        <Svg Document="@BrandIcons.ScanText" Class="w-4 h-4 text-primary" />
+                        <text class="text-sm font-medium">提取文字</text>
+                        <div class="flex-1"></div>
+                        <text class="text-xs text-muted-foreground">仅本地 OCR</text>
+                    </Button>
+                }
+                <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Sm" Class="h-12 w-full justify-start gap-3 px-2" @onclick="OnWatch">
+                    <Icon Document="@LucideIcons.RefreshCw" Size="16px" Class="text-primary" />
+                    <text class="text-sm font-medium">固定区域</text>
+                    <div class="flex-1"></div>
+                    <text class="text-xs text-muted-foreground">@(CanTranslateImages() ? "变化时自动翻译" : "变化时本地识别")</text>
+                </Button>
+                <div class="flex h-12 items-center gap-2 px-2">
+                    <Icon Document="@LucideIcons.Image" Size="16px" Class="text-primary" />
+                    <text class="text-sm font-medium">批量图片</text>
+                    <div class="flex-1"></div>
+                    <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" @onclick="OnBatchOcr">本地提取</Button>
+                    <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" Disabled="@(!CanTranslateImages())" @onclick="OnBatchTranslate">翻译</Button>
                 </div>
             </div>
         }
@@ -195,10 +293,14 @@
         {
             @foreach (var card in _cards)
             {
-                <div @key="card.ProviderId" class="result-card flex flex-col gap-2 rounded-lg px-3.5 py-2.5">
+                <div @key="card.ProviderId" class="result-card flex flex-col gap-2 py-2.5">
                     <div class="flex items-center justify-between" @onclick="() => OnToggleCard(card.ProviderId)">
                         <div class="flex items-center gap-2">
-                            <text class="text-xs font-medium text-muted-foreground">@card.ProviderName</text>
+                            <text class="text-sm font-medium text-foreground">@card.ProviderName</text>
+                            @if (!string.IsNullOrEmpty(card.Origin))
+                            {
+                                <text class="text-xs text-muted-foreground">@card.Origin</text>
+                            }
                             @if (card.Status == CardStatus.Streaming)
                             {
                                 <text class="streaming-badge text-xs">生成中…</text>
@@ -211,11 +313,11 @@
                         <div class="text-muted-foreground">
                             @if (card.Collapsed)
                             {
-                                <Icon Document="@LucideIcons.ChevronRight" Size="14px" />
+                                <Icon Document="@LucideIcons.ChevronRight" Size="15px" />
                             }
                             else
                             {
-                                <Icon Document="@LucideIcons.ChevronDown" Size="14px" />
+                                <Icon Document="@LucideIcons.ChevronDown" Size="15px" />
                             }
                         </div>
                     </div>
@@ -232,7 +334,7 @@
                         else if (card.Status == CardStatus.Error)
                         {
                             <div class="flex items-center justify-between gap-2">
-                                <text class="text-xs text-destructive">@(card.ErrorMessage ?? "翻译失败")</text>
+                                <text class="min-w-0 flex-1 text-xs text-destructive">@(card.ErrorMessage ?? "翻译失败")</text>
                                 <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Xs"
                                         @onclick="() => OnRetryCard(card.ProviderId)">重试</Button>
                             </div>
@@ -281,14 +383,14 @@
                         }
                         else
                         {
-                            <text class="result-text text-foreground">@card.Text</text>
+                            <text class="result-text text-foreground" style="@($"font-size: {Ctrl.ReadingFontSize.Value}px")">@card.Text</text>
                         }
 
                         @if (card.Status == CardStatus.Done && !string.IsNullOrWhiteSpace(card.Text))
                         {
                             var chips = NamingConverter.BuildChips(card.Text);
                             <div class="flex flex-wrap items-center gap-1 pt-0.5">
-                                <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="card-action-btn"
+                                <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="h-7 w-7 text-muted-foreground"
                                         aria-label="复制译文" @onclick="() => OnCopyText(card.ProviderId, card.Text)">
                                     @if (CopiedKey == card.ProviderId)
                                     {
@@ -299,10 +401,17 @@
                                         <Icon Document="@LucideIcons.Copy" Size="13px" />
                                     }
                                 </Button>
-                                <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="card-action-btn"
-                                        aria-label="重新翻译" @onclick="() => OnRetryCard(card.ProviderId)">
-                                    <Icon Document="@LucideIcons.RefreshCw" Size="12px" />
-                                </Button>
+                                @if (card.ProviderId != "local")
+                                {
+                                    <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="h-7 w-7 text-muted-foreground"
+                                            aria-label="重新翻译" @onclick="() => OnRetryCard(card.ProviderId)">
+                                        <Icon Document="@LucideIcons.RefreshCw" Size="14px" />
+                                    </Button>
+                                    @if (card.CanRemember)
+                                    {
+                                        <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Xs" Class="h-7 text-muted-foreground" @onclick="() => Ctrl.Remember(card.ProviderId)">记住译文</Button>
+                                    }
+                                }
 
                                 @if (chips.Count > 0)
                                 {
@@ -324,10 +433,27 @@
             }
         }
     </div>
+    <div class="bubble-footer flex items-center justify-between gap-2 px-4">
+        @if (!string.IsNullOrEmpty(Ctrl.UpdateNotice.Value))
+        {
+            <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Xs" @onclick="OnOpenSettings">@Ctrl.UpdateNotice.Value</Button>
+        }
+        else
+        {
+            <text class="min-w-0 flex-1 text-xs text-muted-foreground">@_hotKeyStatus</text>
+        }
+        @if (_sourceText.Length > 0)
+        {
+            <text class="shrink-0 text-xs text-muted-foreground">@_sourceText.Length 字</text>
+        }
+    </div>
 </div>
 
 @code {
     [State] string _copiedKey = string.Empty;
+    [State] bool _confirmHistory;
+    private int _pasteSeq;
+    private long _pastePendingUntil;
 
     private AppController Ctrl => AppController.Instance;
     private string _sourceText => Ctrl.SourceText.Value;
@@ -347,14 +473,14 @@
     private string GetSourceTriggerLabel()
     {
         if (_sourceLang == "auto" && !string.IsNullOrEmpty(_detectedLang))
-            return "自动 · " + Languages.GetName(_detectedLang);
+            return "自动 · " + Languages.SourceList.FirstOrDefault(l => l.Code == _detectedLang)?.ShortName;
         return Languages.GetName(_sourceLang, isSource: true);
     }
 
     private string GetTargetTriggerLabel()
     {
         if (_targetLang == "auto" && !string.IsNullOrEmpty(_resolvedTarget) && !string.IsNullOrWhiteSpace(_sourceText))
-            return "自动 · " + Languages.GetName(_resolvedTarget);
+            return "自动 · " + Languages.TargetList.FirstOrDefault(l => l.Code == _resolvedTarget)?.ShortName;
         return Languages.GetName(_targetLang, isSource: false);
     }
 
@@ -364,12 +490,61 @@
             HostWindow?.BeginDragMove();
     }
 
+    private void OnComposerInput(InputEvent e)
+    {
+        string prev = Ctrl.SourceText.Peek();
+        string next = e.Value ?? string.Empty;
+        Ctrl.SourceText.Value = next;
+
+        if (WorkingWithImages || string.IsNullOrWhiteSpace(next))
+            return;
+
+        bool fromShortcut = Environment.TickCount64 <= _pastePendingUntil;
+        int delta = next.Length - prev.Length;
+        bool fromContextMenuPaste = delta >= 2 && (delta >= 6 || next.Contains('\n') || next.Contains(' '));
+
+        if (fromShortcut || fromContextMenuPaste)
+        {
+            _pastePendingUntil = 0;
+            ++_pasteSeq;
+            Ctrl.SubmitTranslation();
+        }
+    }
+
+    private void OnComposerPaste()
+    {
+        if (WorkingWithImages) return;
+        _pastePendingUntil = Environment.TickCount64 + 600;
+        int seq = ++_pasteSeq;
+        _ = AutoSubmitFallbackAfterPasteAsync(seq);
+    }
+
+    private async Task AutoSubmitFallbackAfterPasteAsync(int seq)
+    {
+        // Fallback only if identical text was pasted (so OnInput didn't fire with a new value)
+        await Task.Delay(180);
+        Ctrl.PostToUi(() =>
+        {
+            if (seq != _pasteSeq || WorkingWithImages) return;
+            _pastePendingUntil = 0;
+            if (!string.IsNullOrWhiteSpace(Ctrl.SourceText.Peek()))
+                Ctrl.SubmitTranslation();
+        });
+    }
+
     private void OnComposerKeyDown(KeyEvent e)
     {
         if (e.PhysicalKey == PhysicalKey.Enter && !e.Modifiers.HasFlag(KeyModifiers.Shift))
         {
             e.PreventDefault();
-            Ctrl.SubmitTranslation();
+            _pastePendingUntil = 0;
+            ++_pasteSeq;
+            if (!WorkingWithImages) Ctrl.SubmitTranslation();
+        }
+        else if ((e.HasPrimaryModifier && e.PhysicalKey == PhysicalKey.KeyV) ||
+                 (e.Modifiers.HasFlag(KeyModifiers.Shift) && e.PhysicalKey == PhysicalKey.Insert))
+        {
+            OnComposerPaste();
         }
         else if (e.PhysicalKey == PhysicalKey.Escape)
         {
@@ -388,22 +563,26 @@
     private void OnSourceLangChanged(string value)
     {
         Ctrl.SourceLang.Value = value;
-        if (!string.IsNullOrWhiteSpace(Ctrl.SourceText.Peek()))
+        if (!Ctrl.LocalOcrText.Peek() && !Ctrl.Watching.Peek() && !string.IsNullOrWhiteSpace(Ctrl.SourceText.Peek()))
             Ctrl.SubmitTranslation();
     }
 
     private void OnTargetLangChanged(string value)
     {
         Ctrl.TargetLang.Value = value;
-        if (!string.IsNullOrWhiteSpace(Ctrl.SourceText.Peek()))
+        if (!Ctrl.LocalOcrText.Peek() && !Ctrl.Watching.Peek() && !string.IsNullOrWhiteSpace(Ctrl.SourceText.Peek()))
             Ctrl.SubmitTranslation();
     }
 
     private void OnSwapLanguages() => Ctrl.SwapLanguages();
-    private void OnTranslateClick() => Ctrl.SubmitTranslation();
+    private void OnTranslateClick() { ++_pasteSeq; Ctrl.SubmitTranslation(); }
     private void OnScreenshotClick() => Ctrl.StartScreenshotTranslate(forceBubbleMode: false);
     private void OnScreenshotBubbleClick() => Ctrl.StartScreenshotTranslate(forceBubbleMode: true);
-    private void OnToggleHistory() => Ctrl.ShowHistory.Value = !Ctrl.ShowHistory.Peek();
+    private void OnToggleHistory()
+    {
+        ConfirmHistory = false;
+        Ctrl.ShowHistory.Value = !Ctrl.ShowHistory.Peek();
+    }
     private void OnToggleTheme() => Ctrl.ToggleThemeQuick();
     private void OnOpenSettings() => Ctrl.OpenSettingsWindow();
     private void OnTogglePin() => Ctrl.TogglePinned();
@@ -411,25 +590,57 @@
     private void OnToggleCard(string id) => Ctrl.ToggleCardCollapsed(id);
     private void OnRetryCard(string id) => Ctrl.RetryProvider(id);
 
-    private void OnClearSource()
+    private bool BatchVisible => Ctrl.BatchRunning.Value || Ctrl.Pages.Value.Count > 0;
+    private bool WorkingWithImages => Ctrl.Watching.Value || BatchVisible;
+    private bool IsTranslating => _cards.Any(c => c.Status is CardStatus.Loading or CardStatus.Streaming);
+    private bool CanTranslateImages() => !Ctrl.Offline.Value && Ctrl.Orchestrator.GetEnabledProviders().Count > 0;
+    private string ScreenshotLabel() => !CanTranslateImages() ? "截图识字" : Ctrl.Store.Settings.ScreenshotMode switch
     {
-        Reactive.Batch(() =>
-        {
-            Ctrl.SourceText.Value = string.Empty;
-            Ctrl.Cards.Value = [];
-            Ctrl.DetectedLang.Value = string.Empty;
-            Ctrl.StatusBanner.Value = string.Empty;
-        });
-    }
+        "ocr" => "截图识字", "bubble" => "截图对比", _ => "截图翻译",
+    };
+
+    private string ActionName() => Ctrl.TextAction.Value switch
+    {
+        "name" => "代码命名", "commit" => "Git 提交说明", "comments" => "翻译代码注释",
+        "error" => "分析报错", "technical" => "解释技术文档", "polish" => "润色", "summarize" => "总结",
+        "custom" => "自定义提示词", _ => "多引擎翻译",
+    };
+    private string ComposerHint() => Ctrl.TextAction.Value switch
+    {
+        "name" => "描述变量、函数或类的用途…",
+        "commit" => "粘贴 diff 或本次修改摘要…",
+        "comments" => "粘贴包含注释的代码…",
+        "error" => "粘贴报错信息或堆栈…",
+        _ => "粘贴即自动翻译，或输入后按 Enter，Shift + Enter 换行",
+    };
+    private void OnActionChanged(string action) => Ctrl.SetAction(action);
+    private void OnStopJob() => Ctrl.StopImageJob();
+    private void OnStopText() => Ctrl.StopTranslation();
+    private void OnExtract() => Ctrl.StartScreenshotTranslate(mode: "ocr");
+    private void OnWatch() => Ctrl.ToggleWatch();
+    private void OnBatchOcr() => Ctrl.PickBatchImages(true);
+    private void OnBatchTranslate() => Ctrl.PickBatchImages();
+    private void OnCloseBatch() => Ctrl.CloseBatch();
+    private void OnExport() => Ctrl.ExportBatch();
+    private void CopyPage(BatchPage page) => OnCopyText(page.Name, page.Translation.Length == 0 ? page.Source : page.Translation);
+    private void OnClearSource() { ++_pasteSeq; Ctrl.ClearSource(); }
 
     private void OnCopySource() => OnCopyText("source", Ctrl.SourceText.Peek());
 
-    private void OnCopyText(string key, string text)
+    private async void OnCopyText(string key, string text)
     {
         if (string.IsNullOrEmpty(text)) return;
-        _ = Platform.Clipboard.SetTextAsync(text);
-        CopiedKey = key;
-        _ = ClearCopiedBadgeAsync(key);
+        try
+        {
+            bool ok = await Platform.Clipboard.SetTextAsync(text);
+            Ctrl.PostToUi(() =>
+            {
+                if (!ok) { Ctrl.StatusBanner.Value = "复制失败，请重试"; return; }
+                CopiedKey = key;
+                _ = ClearCopiedBadgeAsync(key);
+            });
+        }
+        catch (Exception ex) { Ctrl.PostToUi(() => Ctrl.StatusBanner.Value = "复制失败 · " + ex.Message); }
     }
 
     private async Task ClearCopiedBadgeAsync(string expectedKey)
@@ -444,14 +655,20 @@
 
     private void OnSelectHistory(HistoryItem item)
     {
-        Ctrl.ShowHistory.Value = false;
-        Ctrl.SubmitTranslation(item.SourceText);
+        Ctrl.ShowHistoryEntry(item);
     }
 
     private void OnClearHistory()
     {
-        Ctrl.Store.ClearHistory();
-        Ctrl.HistoryItems.Value = [];
+        if (!ConfirmHistory) { ConfirmHistory = true; return; }
+        ConfirmHistory = false;
+        try
+        {
+            Ctrl.Store.ClearHistory();
+            Ctrl.Orchestrator.ClearCache();
+            Ctrl.HistoryItems.Value = [];
+        }
+        catch (Exception ex) { Ctrl.StatusBanner.Value = "清空失败 · " + ex.Message; }
     }
 
     private static string Truncate(string s, int max)
@@ -469,7 +686,7 @@
     }
 
     .header-bar {
-        height: 38px;
+        height: 46px;
         user-select: none;
     }
 
@@ -490,31 +707,49 @@
         color: var(--muted-foreground);
     }
 
-    .icon-btn-active {
-        color: #2f7fe8;
-        background-color: rgba(47, 127, 232, 0.14);
+    .job-panel {
+        background-color: var(--muted);
+        border-radius: 10px;
+        padding: 12px;
+        margin: 0 14px 8px 14px;
+    }
+
+    .watch-source {
+        height: 102px;
+        line-height: 1.55;
+        color: var(--foreground);
+        background-color: transparent;
+        border: none;
+        resize: none;
+        font-size: 15px;
+    }
+
+    .composer {
+        margin: 0 14px 14px 14px;
+        padding: 12px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+    }
+
+    .composer:focus-within { border-color: var(--primary); }
+
+    .bubble-footer {
+        min-height: 36px;
+        border-top: 1px solid var(--border);
+        background-color: var(--muted);
     }
 
     .composer-input {
-        min-height: 54px;
+        min-height: 82px;
         max-height: 112px;
         background-color: transparent;
         border: none;
         outline: none;
-        font-size: 14px;
+        font-size: 16px;
         line-height: 1.55;
         color: var(--foreground);
-        padding: 4px 2px;
+        padding: 10px 2px;
         resize: none;
-    }
-
-    .lang-trigger {
-        height: 26px;
-        padding: 0 8px;
-        border-radius: 6px;
-        border: none;
-        background-color: var(--muted);
-        min-width: 72px;
     }
 
     .swap-btn {
@@ -524,26 +759,14 @@
         color: var(--muted-foreground);
     }
 
-    .submit-btn {
-        width: 26px;
-        height: 26px;
-        border-radius: 13px;
-        background-color: #2f7fe8;
-        color: #ffffff;
-    }
-
-    .divider-line {
-        height: 1px;
-        background-color: var(--border);
-    }
-
     .results-scroll {
+        padding: 0 18px 10px 18px;
         scrollbar-width: thin;
     }
 
     .result-card {
-        background-color: var(--muted);
-        border-radius: 10px;
+        border-bottom: 1px solid var(--border);
+        padding: 10px 4px 14px 4px;
         cursor: default;
     }
 
@@ -555,24 +778,17 @@
     }
 
     .streaming-badge {
-        color: #2f7fe8;
+        color: var(--primary);
         font-weight: 500;
     }
 
     .dict-pos {
-        color: #2f7fe8;
+        color: var(--primary);
         min-width: 26px;
     }
 
     .dict-examples {
         border-top: 1px solid var(--border);
-    }
-
-    .card-action-btn {
-        width: 24px;
-        height: 24px;
-        border-radius: 6px;
-        color: var(--muted-foreground);
     }
 
     .chip-sep {
@@ -596,24 +812,7 @@
 
     .naming-chip-copied {
         background-color: rgba(47, 127, 232, 0.16);
-        color: #2f7fe8;
-    }
-
-    .quick-action-card {
-        background-color: var(--muted);
-        border: 1px solid var(--border);
-        cursor: pointer;
-    }
-
-    .quick-action-card:hover {
-        border-color: #2f7fe8;
-    }
-
-    .quick-icon-wrap {
-        width: 32px;
-        height: 32px;
-        background-color: rgba(47, 127, 232, 0.14);
-        color: #2f7fe8;
+        color: var(--primary);
     }
 
     .history-card {

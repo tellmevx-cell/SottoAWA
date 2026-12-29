@@ -176,8 +176,8 @@ while ($true) {
 
             x = Math.Clamp(x, 0, Math.Max(0, bitmap.Width - 1));
             y = Math.Clamp(y, 0, Math.Max(0, bitmap.Height - 1));
-            int w = Math.Clamp(r - x, 2, bitmap.Width - x);
-            int h = Math.Clamp(b - y, 2, bitmap.Height - y);
+            int w = Math.Clamp(r - x, 1, bitmap.Width - x);
+            int h = Math.Clamp(b - y, 1, bitmap.Height - y);
 
             string cleaned = CleanOcrText(line.Text);
             if (!string.IsNullOrWhiteSpace(cleaned))
@@ -264,7 +264,7 @@ while ($true) {
         };
 
         if (maxDim * scale + PaddingPx * 2 > MaxPreparedDimension)
-            scale = Math.Max(1.0, (MaxPreparedDimension - PaddingPx * 2) / (double)maxDim);
+            scale = (MaxPreparedDimension - PaddingPx * 2) / (double)maxDim;
 
         pad = PaddingPx;
         int scaledW = Math.Max(1, (int)Math.Round(sw * scale));

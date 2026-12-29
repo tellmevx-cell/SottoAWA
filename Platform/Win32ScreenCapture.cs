@@ -366,6 +366,16 @@ public static partial class Win32ScreenCapture
         return best;
     }
 
+    public static Bitmap CaptureRegion(PixelRect region, string device, PixelRect expectedBounds)
+    {
+        foreach (nint handle in EnumerateMonitorHandles())
+        {
+            if (TryDescribeMonitor(handle, false, out var monitor) && monitor.DeviceName == device && monitor.PhysBounds == expectedBounds)
+                return BitBltRegion(region.X, region.Y, region.Width, region.Height);
+        }
+        throw new InvalidOperationException("显示器布局已改变，请重新选择区域");
+    }
+
     private static unsafe Bitmap BitBltRegion(int px, int py, int pw, int ph)
     {
         nint screenDc = GetDC(0);

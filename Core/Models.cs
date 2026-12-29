@@ -69,7 +69,9 @@ public sealed record TranslationRequest(
     string SourceLang,
     string TargetLang,
     string? CustomInstruction = null,
-    bool AllowDictionary = true);
+    bool AllowDictionary = true,
+    string Action = "default",
+    bool Refresh = false);
 
 public sealed record DictionaryDefinition(string Pos, string Meaning);
 
@@ -84,7 +86,8 @@ public sealed record TranslationResult(
     string ProviderId,
     string Text,
     string? DetectedLang = null,
-    DictionaryEntry? Dictionary = null);
+    DictionaryEntry? Dictionary = null,
+    string? Origin = null);
 
 public enum CardStatus
 {
@@ -103,7 +106,9 @@ public sealed record ProviderCardState(
     string? ErrorMessage,
     bool Collapsed,
     DictionaryEntry? Dictionary = null,
-    string? DetectedLang = null);
+    string? DetectedLang = null,
+    string? Origin = null,
+    bool CanRemember = false);
 
 public sealed record PixelRect(int X, int Y, int Width, int Height)
 {
@@ -138,13 +143,20 @@ public sealed class HistoryItem
     public string TargetLang { get; set; } = "zh-HANS";
     public string ProviderName { get; set; } = string.Empty;
     public long TimestampUnix { get; set; }
+    public bool Truncated { get; set; }
 }
 
-public sealed class AppSettings
+public sealed record AppSettings
 {
     public string ThemeMode { get; set; } = "system"; // system | light | dark
     public string DefaultTargetLang { get; set; } = "zh-HANS";
-    public string ScreenshotMode { get; set; } = "overlay"; // overlay | bubble
+    public string ScreenshotMode { get; set; } = "overlay"; // overlay | bubble | ocr
+    public bool OfflineOnly { get; set; }
+    public bool SaveHistory { get; set; } = true;
+    public bool UseTranslationMemory { get; set; } = true;
+    public string Glossary { get; set; } = string.Empty;
+    public bool AutoCheckUpdates { get; set; }
+    public int CaptureIntervalSeconds { get; set; } = 3;
 
     // Enabled translation providers (lean curated set)
     public bool EnableMicrosoft { get; set; } = true;
@@ -153,19 +165,19 @@ public sealed class AppSettings
     public bool EnableBilibili { get; set; } = true;
     public bool EnableOpenAi { get; set; } = false;
 
-    // OpenAI-compatible settings (API key stored separately in SecureStorage or fallback)
+    // OpenAI-compatible settings (API key stored separately in SecureStorage)
     public string OpenAiBaseUrl { get; set; } = "https://api.openai.com/v1";
     public string OpenAiModel { get; set; } = "gpt-4o-mini";
-    public string OpenAiMode { get; set; } = "translate"; // translate | polish | summarize
+    public string OpenAiMode { get; set; } = "translate"; // translate | polish | summarize | custom
     public string OpenAiCustomPrompt { get; set; } = string.Empty;
-    public string OpenAiApiKeyFallback { get; set; } = string.Empty;
+    public string? OpenAiCredentialId { get; set; }
 
     // OCR engine settings ("paddle" = local PP-OCRv6 SIMD worker, "windows" = enhanced local Windows OCR, "vision" = online Vision LLM)
     public string OcrEngineMode { get; set; } = "paddle";
     public string PaddleOcrTier { get; set; } = "small"; // small | tiny | cascade
     public string VisionBaseUrl { get; set; } = "https://open.bigmodel.cn/api/paas/v4";
     public string VisionModel { get; set; } = "glm-4v-flash";
-    public string VisionApiKeyFallback { get; set; } = string.Empty;
+    public string? VisionCredentialId { get; set; }
     public bool OcrFallbackToLocal { get; set; } = true;
 
     public bool AutoCopyFirstResult { get; set; } = false;

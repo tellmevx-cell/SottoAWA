@@ -18,7 +18,7 @@ namespace SottoAwA.Core;
 /// Central application controller coordinating windows, reactive translation state,
 /// global hotkeys, system tray, screenshot capture -> OCR -> overlay/bubble flow, and memory trimming.
 /// </summary>
-public sealed class AppController : IDisposable
+public sealed partial class AppController : IDisposable
 {
     public static AppController Instance { get; private set; } = null!;
 
@@ -61,12 +61,14 @@ public sealed class AppController : IDisposable
     private bool _snipActive;
     private int _disposed;
 
-    public AppController(PlatformServices platform)
+    public AppController(PlatformServices platform, string? configDirectory = null)
     {
         Instance = this;
-        Store = new SettingsStore(platform);
+        Store = new SettingsStore(platform, configDirectory);
         Store.LoadSync();
         Orchestrator = new TranslationOrchestrator(Store);
+        RefreshPolicy();
+        StatusBanner.Value = Program.UpdateFailed ? "自动更新失败，请检查目录写入权限" : Store.Warning;
         ReadingFontSize.Value = Math.Clamp(Store.Settings.ReadingFontSize, 12, 22);
         HistoryItems.Value = [.. Store.History];
     }
@@ -84,7 +86,7 @@ public sealed class AppController : IDisposable
         ApplyThemeToAllWindows();
 
         // Load saved secrets asynchronously
-        _ = Store.LoadSecretsAsync();
+        _ = LoadStartupAsync();
 
         // Minimize to tray instead of quitting on X
         mainWindow.ClosingRequested += e =>
@@ -93,15 +95,6 @@ public sealed class AppController : IDisposable
             {
                 e.Cancel = true;
                 HideMainWindow();
-            }
-        };
-
-        // Optional blur auto-hide when unpinned (keep visible while settings or snip are open)
-        mainWindow.Deactivated += _ =>
-        {
-            if (!IsPinned.Peek() && _snipWindows.Count == 0 && _settingsWindow is null)
-            {
-                // Keep main window accessible via hotkey/tray
             }
         };
 
@@ -155,13 +148,41 @@ public sealed class AppController : IDisposable
         foreach (var ov in _overlayWindows) Apply(ov);
     }
 
-    public void ToggleThemeQuick()
+    public ReleaseInfo? AvailableUpdate { get; private set; }
+
+    public void ShowUpdate(ReleaseInfo? release)
+    {
+        AvailableUpdate = Store.Settings.OfflineOnly ? null : release;
+        UpdateNotice.Value = AvailableUpdate is null ? "" : $"发现新版 {AvailableUpdate.Version} · 打开设置查看";
+    }
+
+    private async Task LoadStartupAsync()
+    {
+        await Store.LoadSecretsAsync();
+        PostToUi(() =>
+        {
+            if (!string.IsNullOrEmpty(Store.Warning)) StatusBanner.Value = Store.Warning;
+        });
+        if (Store.Settings.AutoCheckUpdates && !Store.Settings.OfflineOnly)
+        {
+            try
+            {
+                var release = await UpdateService.CheckAsync(_lifetime.Token);
+                PostToUi(() => ShowUpdate(release));
+            }
+            catch (Exception ex) { Diagnostics.Log("update.check", ex); }
+        }
+    }
+
+    public async void ToggleThemeQuick()
     {
         var next = IsDark.Peek() ? "light" : "dark";
-        var s = Store.Settings;
-        s.ThemeMode = next;
-        _ = Store.SaveSettingsAsync(s);
-        ApplyThemeToAllWindows();
+        try
+        {
+            await Store.SaveSettingsAsync(Store.Settings with { ThemeMode = next });
+            PostToUi(ApplyThemeToAllWindows);
+        }
+        catch (Exception ex) { PostToUi(() => StatusBanner.Value = "主题保存失败 · " + ex.Message); }
     }
 
     public void TogglePinned()
@@ -195,6 +216,7 @@ public sealed class AppController : IDisposable
     public void HideMainWindow()
     {
         if (_mainWindow is null || _mainWindow.IsClosed) return;
+        if (Watching.Peek()) StopImageJob();
         _mainWindow.Hide();
         TrimIdleMemory();
     }
@@ -210,165 +232,6 @@ public sealed class AppController : IDisposable
     }
 
     // ---- Translation Flow ----
-
-    public void SubmitTranslation(string? overrideText = null)
-    {
-        string text = (overrideText ?? SourceText.Peek()).Trim();
-        if (overrideText is not null)
-            SourceText.Value = text;
-
-        if (text.Length == 0)
-        {
-            Cards.Value = [];
-            DetectedLang.Value = string.Empty;
-            StatusBanner.Value = string.Empty;
-            return;
-        }
-
-        _translateCts?.Cancel();
-        _translateCts?.Dispose();
-        var cts = new CancellationTokenSource();
-        _translateCts = cts;
-        long seq = Interlocked.Increment(ref _translateSeq);
-
-        string srcLang = SourceLang.Peek();
-        string reqTarget = TargetLang.Peek();
-        string resolvedTarget = LangDetector.ResolveTargetLanguage(text, reqTarget, Store.Settings.DefaultTargetLang);
-        string dominant = LangDetector.DetectDominant(text);
-
-        var providers = Orchestrator.GetEnabledProviders();
-        var initialCards = providers
-            .Select(p => new ProviderCardState(p.Id, p.DisplayName, CardStatus.Loading, string.Empty, null, false))
-            .ToArray();
-
-        Reactive.Batch(() =>
-        {
-            ShowHistory.Value = false;
-            StatusBanner.Value = string.Empty;
-            ResolvedTargetLang.Value = resolvedTarget;
-            if (srcLang == "auto") DetectedLang.Value = dominant;
-            Cards.Value = initialCards;
-        });
-
-        var request = new TranslationRequest(text, srcLang, resolvedTarget, AllowDictionary: true);
-        int historySaved = 0;
-
-        foreach (var provider in providers)
-        {
-            var localProvider = provider;
-            _ = Task.Run(async () =>
-            {
-                try
-                {
-                    long lastStreamTick = 0;
-                    Action<string>? streamCb = localProvider.SupportsStreaming
-                        ? partial =>
-                        {
-                            long now = Environment.TickCount64;
-                            if (now - lastStreamTick < 45) return;
-                            lastStreamTick = now;
-                            PostToUi(() =>
-                            {
-                                if (seq != Volatile.Read(ref _translateSeq)) return;
-                                UpdateCard(localProvider.Id, c => c with
-                                {
-                                    Status = CardStatus.Streaming,
-                                    Text = partial,
-                                    ErrorMessage = null,
-                                });
-                            });
-                        }
-                        : null;
-
-                    var result = await localProvider.TranslateAsync(request, streamCb, cts.Token);
-                    if (cts.IsCancellationRequested) return;
-
-                    bool saveFirst = Interlocked.CompareExchange(ref historySaved, 1, 0) == 0;
-                    if (saveFirst)
-                    {
-                        Store.AddHistory(text, result.Text, srcLang == "auto" ? (result.DetectedLang ?? dominant) : srcLang, resolvedTarget, localProvider.DisplayName);
-                    }
-
-                    PostToUi(() =>
-                    {
-                        if (seq != Volatile.Read(ref _translateSeq)) return;
-                        if (srcLang == "auto" && !string.IsNullOrEmpty(result.DetectedLang))
-                            DetectedLang.Value = result.DetectedLang;
-                        UpdateCard(localProvider.Id, c => c with
-                        {
-                            Status = CardStatus.Done,
-                            Text = result.Text,
-                            ErrorMessage = null,
-                            Dictionary = result.Dictionary,
-                            DetectedLang = result.DetectedLang,
-                        });
-                        if (saveFirst)
-                        {
-                            HistoryItems.Value = [.. Store.History];
-                            if (Store.Settings.AutoCopyFirstResult && _mainWindow is not null)
-                                _ = _mainWindow.Platform.Clipboard.SetTextAsync(result.Text);
-                        }
-                    });
-                }
-                catch (OperationCanceledException) { }
-                catch (Exception ex)
-                {
-                    PostToUi(() =>
-                    {
-                        if (seq != Volatile.Read(ref _translateSeq)) return;
-                        UpdateCard(localProvider.Id, c => c with
-                        {
-                            Status = CardStatus.Error,
-                            ErrorMessage = ex.Message,
-                        });
-                    });
-                }
-            }, cts.Token);
-        }
-    }
-
-    public void RetryProvider(string providerId)
-    {
-        var provider = Orchestrator.FindProvider(providerId);
-        string text = SourceText.Peek().Trim();
-        if (provider is null || text.Length == 0) return;
-
-        long seq = Volatile.Read(ref _translateSeq);
-        string srcLang = SourceLang.Peek();
-        string resolvedTarget = ResolvedTargetLang.Peek();
-        var request = new TranslationRequest(text, srcLang, resolvedTarget, AllowDictionary: true);
-
-        UpdateCard(providerId, c => c with { Status = CardStatus.Loading, ErrorMessage = null, Text = string.Empty });
-        var ct = _translateCts?.Token ?? CancellationToken.None;
-
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                var res = await provider.TranslateAsync(request, null, ct);
-                PostToUi(() =>
-                {
-                    if (seq != Volatile.Read(ref _translateSeq)) return;
-                    UpdateCard(providerId, c => c with
-                    {
-                        Status = CardStatus.Done,
-                        Text = res.Text,
-                        ErrorMessage = null,
-                        Dictionary = res.Dictionary,
-                    });
-                });
-            }
-            catch (OperationCanceledException) { }
-            catch (Exception ex)
-            {
-                PostToUi(() =>
-                {
-                    if (seq != Volatile.Read(ref _translateSeq)) return;
-                    UpdateCard(providerId, c => c with { Status = CardStatus.Error, ErrorMessage = ex.Message });
-                });
-            }
-        }, ct);
-    }
 
     public void ToggleCardCollapsed(string providerId)
     {
@@ -394,7 +257,7 @@ public sealed class AppController : IDisposable
             ResolvedTargetLang.Value = effectiveSrc;
         });
 
-        if (!string.IsNullOrWhiteSpace(SourceText.Peek()))
+        if (!LocalOcrText.Peek() && !Watching.Peek() && !string.IsNullOrWhiteSpace(SourceText.Peek()))
             SubmitTranslation();
     }
 
@@ -435,10 +298,13 @@ public sealed class AppController : IDisposable
 
     // ---- Screenshot Translation (Ctrl+Alt+S) ----
 
-    public void StartScreenshotTranslate(bool forceBubbleMode = false)
+    public void StartScreenshotTranslate(bool forceBubbleMode = false, string? mode = null)
     {
-        if (_snipActive) return;
+        if (_snipActive || HasBatchResults()) return;
+        StopImageJob();
         _snipActive = true;
+        string action = mode ?? (forceBubbleMode ? "bubble" : Store.Settings.ScreenshotMode);
+        if (action is "bubble" or "overlay" && Orchestrator.GetEnabledProviders().Count == 0) action = "ocr";
 
         // Snapshot AwAUI Screen geometry on UI thread before moving to capture worker
         var awScreens = _mainWindow?.Platform.Screens.IsSupported == true
@@ -450,13 +316,11 @@ public sealed class AppController : IDisposable
 
         // Hide unpinned main window briefly so it doesn't obstruct any screen
         bool wasMainVisible = _mainWindow is { IsVisible: true, IsClosed: false };
-        if (wasMainVisible && !IsPinned.Peek())
-            _mainWindow!.Hide();
+        if (wasMainVisible) _mainWindow!.Hide();
 
         _ = Task.Run(async () =>
         {
-            if (wasMainVisible && !IsPinned.Peek())
-                await Task.Delay(16);
+            if (wasMainVisible) await Task.Delay(35);
 
             List<CapturedMonitor> monitors;
             try
@@ -465,20 +329,20 @@ public sealed class AppController : IDisposable
             }
             catch (Exception ex)
             {
-                _snipActive = false;
                 PostToUi(() =>
                 {
+                    _snipActive = false;
                     ShowMainWindow(focus: true);
                     StatusBanner.Value = "截屏失败：" + ex.Message;
                 });
                 return;
             }
 
-            PostToUi(() => OpenSnipOverlays(monitors, forceBubbleMode));
+            PostToUi(() => OpenSnipOverlays(monitors, action, wasMainVisible));
         });
     }
 
-    private void OpenSnipOverlays(List<CapturedMonitor> monitors, bool forceBubbleMode)
+    private void OpenSnipOverlays(List<CapturedMonitor> monitors, string action, bool wasMainVisible)
     {
         CloseAllSnipOverlays(disposeMonitors: true);
         _snipActive = true;
@@ -492,6 +356,12 @@ public sealed class AppController : IDisposable
             var snipView = new SnipOverlayView
             {
                 Monitor = localMon,
+                Hint = action switch
+                {
+                    "ocr" => "本地提取文字 · Esc 取消",
+                    "watch" => "固定选区 · 持续识别变化 · Esc 取消",
+                    _ => "拖动框选翻译区域 · 右键或 Esc 取消",
+                },
                 ShowHint = localMon.ContainsCursor || monitors.Count == 1,
                 OnCompleted = (chosenMonitor, physRect, localLogicalRect) =>
                 {
@@ -502,11 +372,20 @@ public sealed class AppController : IDisposable
                     double monScale = chosenMonitor.DpiScale;
 
                     CloseAllSnipOverlays(disposeMonitors: true);
-                    HandleSnipResult(cropped, monBounds, monWork, localLogicalRect, monScale, forceBubbleMode);
+                    if (action is "watch")
+                    {
+                        var bounds = chosenMonitor.PhysicalBounds;
+                        var screenRect = new PixelRect(bounds.X + physRect.X, bounds.Y + physRect.Y, cropped.Width, cropped.Height);
+                        StartWatch(cropped, screenRect, chosenMonitor.DeviceName, bounds, monWork, localLogicalRect, monBounds);
+                        return;
+                    }
+                    if (wasMainVisible && IsPinned.Peek()) ShowMainWindow(false);
+                    HandleSnipResult(cropped, monBounds, monWork, localLogicalRect, monScale, action);
                 },
                 OnCancelled = () =>
                 {
                     CloseAllSnipOverlays(disposeMonitors: true);
+                    if (wasMainVisible) ShowMainWindow();
                     TrimIdleMemory();
                 },
             };
@@ -571,12 +450,11 @@ public sealed class AppController : IDisposable
         Rect monitorWorkArea,
         Rect localLogicalRect,
         double dpiScale,
-        bool forceBubbleMode)
+        string action)
     {
-        bool useOverlay = !forceBubbleMode && Store.Settings.ScreenshotMode == "overlay";
-        if (!useOverlay)
+        if (action != "overlay")
         {
-            RunBubbleOcrFlow(cropped);
+            RunBubbleOcrFlow(cropped, action == "ocr");
             return;
         }
 
@@ -603,81 +481,82 @@ public sealed class AppController : IDisposable
     /// Unified OCR entry point: routes to local PP-OCRv6 SIMD worker, Vision LLM, or enhanced Windows OCR,
     /// with seamless automatic fallback so screenshot translation never breaks.
     /// </summary>
-    public async Task<IReadOnlyList<OcrLine>> RecognizeImageAsync(Bitmap bitmap, CancellationToken ct = default)
+    public async Task<IReadOnlyList<OcrLine>> RecognizeImageAsync(Bitmap bitmap, CancellationToken ct = default, bool localOnly = false)
     {
-        var s = Store.Settings;
-        if (string.Equals(s.OcrEngineMode, "paddle", StringComparison.OrdinalIgnoreCase))
+        var settings = Store.Settings;
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(60));
+        var token = timeout.Token;
+        bool local = localOnly || settings.OfflineOnly || NetworkGate.Offline;
+        try
         {
-            if (PaddleOcrModelManager.IsTierInstalled(s.PaddleOcrTier))
+            if (!local && settings.OcrEngineMode == "vision")
             {
                 try
                 {
-                    return await PaddleOcr.RecognizeAsync(bitmap, s.PaddleOcrTier, ct);
+                    await Store.LoadSecretsAsync();
+                    var (current, key) = Store.VisionConfig();
+                    if (current.VisionBaseUrl != settings.VisionBaseUrl || current.OcrEngineMode != "vision")
+                        throw new InvalidOperationException("识别设置已更新，请重新截图");
+                    return await VisionOcr.RecognizeAsync(bitmap, current.VisionBaseUrl, current.VisionModel, key, token);
                 }
-                catch (OperationCanceledException) { throw; }
-                catch
+                catch (Exception ex) when (!token.IsCancellationRequested && settings.OcrFallbackToLocal)
                 {
-                    if (!s.OcrFallbackToLocal) throw;
+                    Diagnostics.Log("vision.fallback", ex);
                 }
             }
-            // Gracefully fall back to Windows OCR when model is not yet downloaded
-            return await OcrEngine.RecognizeAsync(bitmap, ct: ct);
+            if (settings.OcrEngineMode != "windows" && PaddleOcrModelManager.IsTierInstalled(settings.PaddleOcrTier))
+            {
+                try { return await PaddleOcr.RecognizeAsync(bitmap, settings.PaddleOcrTier, token); }
+                catch (Exception ex) when (!token.IsCancellationRequested && (settings.OcrFallbackToLocal || local))
+                {
+                    Diagnostics.Log("paddle.fallback", ex);
+                }
+            }
+            return await OcrEngine.RecognizeAsync(bitmap, ct: token);
         }
-
-        if (string.Equals(s.OcrEngineMode, "vision", StringComparison.OrdinalIgnoreCase))
+        catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
         {
-            try
-            {
-                return await VisionOcr.RecognizeAsync(bitmap, s.VisionBaseUrl, s.VisionModel, Store.VisionApiKey, ct);
-            }
-            catch (OperationCanceledException) { throw; }
-            catch
-            {
-                if (!s.OcrFallbackToLocal) throw;
-                if (PaddleOcrModelManager.IsTierInstalled(s.PaddleOcrTier))
-                {
-                    try { return await PaddleOcr.RecognizeAsync(bitmap, s.PaddleOcrTier, ct); }
-                    catch (OperationCanceledException) { throw; }
-                    catch { }
-                }
-            }
+            throw new TimeoutException(NetworkGate.Offline && !local ? "已暂停在线识别" : "文字识别超时，请缩小选区后重试", ex);
         }
-
-        return await OcrEngine.RecognizeAsync(bitmap, ct: ct);
+        catch (Exception ex) when (!ct.IsCancellationRequested) { Diagnostics.Log("ocr", ex); throw; }
+        finally { Diagnostics.Log("ocr.duration", elapsedMs: timer.ElapsedMilliseconds); }
     }
 
-    private void RunBubbleOcrFlow(Bitmap cropped)
+    private void RunBubbleOcrFlow(Bitmap cropped, bool localOnly)
     {
-        ShowMainWindow(focus: true);
-        StatusBanner.Value = "正在识别截图文字…";
-        Cards.Value = [];
-
+        ClearSource();
+        SetAction("default");
+        ShowMainWindow();
+        StatusBanner.Value = localOnly ? "正在本地提取文字…" : "正在识别截图文字…";
+        _translateCts = new CancellationTokenSource();
+        var ct = _translateCts.Token;
         _ = Task.Run(async () =>
         {
-            try
+            using (cropped)
             {
-                var lines = await RecognizeImageAsync(cropped);
-                string text = string.Join("\n", lines.Select(l => l.Text).Where(t => !string.IsNullOrWhiteSpace(t)));
-                PostToUi(() =>
+                try
                 {
-                    if (string.IsNullOrWhiteSpace(text))
+                    var lines = await RecognizeImageAsync(cropped, ct, localOnly);
+                    string text = string.Join("\n", lines.Select(l => l.Text).Where(t => !string.IsNullOrWhiteSpace(t)));
+                    PostToUi(() =>
                     {
-                        StatusBanner.Value = "未识别到文字，请框选包含清晰文字的区域";
-                    }
-                    else
-                    {
-                        StatusBanner.Value = string.Empty;
-                        SubmitTranslation(text);
-                    }
-                });
-            }
-            catch (Exception ex)
-            {
-                PostToUi(() => StatusBanner.Value = "文字识别失败：" + ex.Message);
-            }
-            finally
-            {
-                cropped.Dispose();
+                        if (ct.IsCancellationRequested) return;
+                        if (text.Length == 0) StatusBanner.Value = "没有识别到文字，请重新框选";
+                        else if (localOnly)
+                        {
+                            LocalOcrText.Value = true;
+                            SourceText.Value = text;
+                            StatusBanner.Value = "本地识别完成 · 可编辑、复制或手动翻译";
+                        }
+                        else SubmitTranslation(text);
+                    });
+                }
+                catch (Exception ex)
+                {
+                    PostToUi(() => { if (!ct.IsCancellationRequested) StatusBanner.Value = "识别失败 · " + ex.Message; });
+                }
             }
         });
     }
@@ -795,8 +674,15 @@ public sealed class AppController : IDisposable
 
     // ---- Settings Window ----
 
-    public void OpenSettingsWindow()
+    public async void OpenSettingsWindow()
     {
+        await Store.LoadSecretsAsync();
+        PostToUi(ShowSettingsWindow);
+    }
+
+    private void ShowSettingsWindow()
+    {
+        if (Volatile.Read(ref _disposed) != 0) return;
         if (_settingsWindow is not null && !_settingsWindow.IsClosed)
         {
             _settingsWindow.BringToFront();
@@ -807,8 +693,8 @@ public sealed class AppController : IDisposable
         var win = new Window(new WindowOptions
         {
             Title = "Sotto 设置",
-            Size = new Size(680, 520),
-            MinWidth = 600,
+            Size = new Size(780, 596),
+            MinWidth = 680,
             MinHeight = 460,
             StartupLocation = WindowStartupLocation.CenterScreen,
             CornerPreference = WindowCornerPreference.Round,
@@ -820,6 +706,14 @@ public sealed class AppController : IDisposable
             {
                 OnSaved = () =>
                 {
+                    StopImageJob();
+                    StopTranslation();
+                    foreach (var overlay in _overlayWindows)
+                        if (overlay.Content is ImageOverlayView view) view.StopPending();
+                    Orchestrator.Reload();
+                    RefreshPolicy();
+                    StatusBanner.Value = Store.Warning;
+                    if (Store.Settings.OfflineOnly) ShowUpdate(null);
                     ReadingFontSize.Value = Math.Clamp(Store.Settings.ReadingFontSize, 12, 22);
                     ApplyThemeToAllWindows();
                     ReloadHotKeys();
@@ -870,6 +764,9 @@ public sealed class AppController : IDisposable
         menu.Items.Add(new NativeMenuItem(WithKey("打开翻译面板", s.HotKeyBubble), () => PostToUi(() => ShowMainWindow(true))));
         menu.Items.Add(new NativeMenuItem(WithKey("截图翻译", s.HotKeyScreenshot), () => PostToUi(() => StartScreenshotTranslate())));
         menu.Items.Add(new NativeMenuItem(WithKey("划词翻译", s.HotKeySelection), () => PostToUi(TriggerSelectionTranslate)));
+        menu.Items.Add(new NativeMenuItem("本地提取文字", () => PostToUi(() => StartScreenshotTranslate(mode: "ocr"))));
+        menu.Items.Add(new NativeMenuItem(Watching.Peek() ? "停止固定区域" : "固定区域翻译", () => PostToUi(ToggleWatch)));
+        menu.Items.Add(new NativeMenuItem("批量处理图片…", () => PostToUi(PickBatchImages)));
         menu.Items.Add(NativeMenuItem.Separator());
         menu.Items.Add(new NativeMenuItem("切换深浅主题", () => PostToUi(ToggleThemeQuick)));
         menu.Items.Add(new NativeMenuItem("设置…", () => PostToUi(OpenSettingsWindow)));
@@ -960,6 +857,9 @@ public sealed class AppController : IDisposable
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
             return;
 
+        _lifetime.Cancel();
+        StopImageJob();
+        _lifetime.Dispose();
         try { CloseAllSnipOverlays(disposeMonitors: true); } catch { }
         try { _translateCts?.Cancel(); } catch { }
         try { _translateCts?.Dispose(); } catch { }

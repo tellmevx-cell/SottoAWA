@@ -12,6 +12,8 @@ namespace SottoAwA;
 
 public static class Program
 {
+    internal static string? UpdateId { get; private set; }
+    public static bool UpdateFailed { get; private set; }
     public static bool StartMinimized { get; private set; }
 
     public static int Main(string[] args)
@@ -20,6 +22,10 @@ public static class Program
         if (args.Length >= 3 && args[0] == "--ocr-worker")
             return PaddleOcrWorker.Run(args[1], args[2]);
 
+        if (args is ["--finish-update", var parent, var name]) return PortableUpdate.Finish(parent, name);
+        if (args is ["--update-start", var id]) UpdateId = id;
+        UpdateFailed = Array.Exists(args, a => a == "--update-failed");
+        Diagnostics.Initialize();
         bool useGpu = Array.Exists(args, static a => a.Equals("--gpu", StringComparison.OrdinalIgnoreCase));
         StartMinimized = Array.Exists(args, static a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase));
 
@@ -51,9 +57,9 @@ public sealed class SottoApplication : Application
     protected override void ConfigureMainWindow(WindowOptions options)
     {
         options.Title = "SottoAwA";
-        options.Size = new Size(460, 480);
-        options.MinWidth = 380;
-        options.MinHeight = 320;
+        options.Size = new Size(514, 552);
+        options.MinWidth = 438;
+        options.MinHeight = 395;
         options.Decorations = WindowDecorations.None;
         options.CornerPreference = WindowCornerPreference.Round;
         options.StartupLocation = WindowStartupLocation.CenterScreen;
@@ -68,6 +74,8 @@ public sealed class SottoApplication : Application
         {
             _controller ??= new AppController(Platform);
             _controller.AttachMainWindow(mainWindow);
+            Diagnostics.Ready();
+            if (Program.UpdateId is { } id) PortableUpdate.SignalReady(id);
             if (Program.StartMinimized)
                 _controller.HideMainWindow();
         }

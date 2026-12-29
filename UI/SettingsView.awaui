@@ -6,7 +6,10 @@
     <div class="flex min-h-0 flex-1">
         <!-- Left Sidebar Rail (Sotto-inspired calm navigation) -->
         <div class="nav-rail flex flex-col gap-1">
-            <div class="nav-group-title"><text class="text-xs font-medium text-muted-foreground">偏好设置</text></div>
+            <div class="nav-group-title flex items-center gap-2">
+                <Svg Document="@BrandIcons.SottoMark" Class="w-5 h-5" />
+                <text class="text-sm font-semibold text-foreground">SottoAwA</text>
+            </div>
 
             <div class="@(ActiveTab == "general" ? "nav-item nav-item-active" : "nav-item")"
                  @onclick="SelectGeneralTab">
@@ -31,6 +34,18 @@
                 <Icon Document="@LucideIcons.Key" Size="15px" />
                 <text class="text-sm">全局快捷键</text>
             </div>
+            <div class="@(ActiveTab == "privacy" ? "nav-item nav-item-active" : "nav-item")" @onclick="SelectPrivacyTab">
+                <Icon Document="@LucideIcons.EyeOff" Size="15px" />
+                <text class="text-sm">隐私与数据</text>
+            </div>
+            <div class="@(ActiveTab == "library" ? "nav-item nav-item-active" : "nav-item")" @onclick="SelectLibraryTab">
+                <Icon Document="@LucideIcons.FileText" Size="15px" />
+                <text class="text-sm">术语与记忆</text>
+            </div>
+            <div class="@(ActiveTab == "system" ? "nav-item nav-item-active" : "nav-item")" @onclick="SelectSystemTab">
+                <Icon Document="@LucideIcons.RefreshCw" Size="15px" />
+                <text class="text-sm">更新与诊断</text>
+            </div>
         </div>
 
         <!-- Right Detail Content -->
@@ -39,18 +54,18 @@
             {
                 <div class="page-head flex flex-col gap-1">
                     <text class="page-title text-foreground">通用与外观</text>
-                    <text class="text-xs text-muted-foreground">调整界面外观、默认翻译方向与截图呈现体验</text>
+                    <text class="text-xs text-muted-foreground">设置阅读字号、翻译方向与截图行为</text>
                 </div>
 
                 <div class="settings-card flex flex-col rounded-xl">
                     <div class="setting-row flex items-center justify-between gap-4">
                         <div class="flex min-w-0 flex-1 flex-col gap-0.5">
                             <text class="row-title text-foreground">界面主题</text>
-                            <text class="row-desc text-muted-foreground">默认跟随 Windows 深浅色设置自动切换</text>
+                            <text class="row-desc text-muted-foreground">可跟随 Windows 外观</text>
                         </div>
                         <Select Value="@ThemeMode" ValueChanged="v => ThemeMode = v">
-                            <SelectTrigger Class="w-40 justify-between h-8 text-xs bg-background">
-                                <text class="text-xs">@GetThemeLabel(ThemeMode)</text>
+                            <SelectTrigger Class="w-40 justify-between h-8 text-xs bg-muted text-foreground border-0 shadow-none">
+                                <text class="text-xs text-foreground">@GetThemeLabel(ThemeMode)</text>
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem Value="system">跟随系统</SelectItem>
@@ -68,8 +83,8 @@
                             <text class="row-desc text-muted-foreground">原文与目标一致时自动互译为英语或中文</text>
                         </div>
                         <Select Value="@DefaultTarget" ValueChanged="v => DefaultTarget = v">
-                            <SelectTrigger Class="w-40 justify-between h-8 text-xs bg-background">
-                                <text class="text-xs">@Languages.GetName(DefaultTarget)</text>
+                            <SelectTrigger Class="w-40 justify-between h-8 text-xs bg-muted text-foreground border-0 shadow-none">
+                                <text class="text-xs text-foreground">@Languages.GetName(DefaultTarget)</text>
                             </SelectTrigger>
                             <SelectContent>
                                 @foreach (var lang in Languages.TargetList)
@@ -88,15 +103,16 @@
                     <div class="setting-row flex items-center justify-between gap-4">
                         <div class="flex min-w-0 flex-1 flex-col gap-0.5">
                             <text class="row-title text-foreground">截图翻译方式</text>
-                            <text class="row-desc text-muted-foreground">原地覆盖译图（支持对照与原文复制）或主气泡对比</text>
+                            <text class="row-desc text-muted-foreground">快捷键和截图按钮使用此模式</text>
                         </div>
                         <Select Value="@ScreenshotMode" ValueChanged="v => ScreenshotMode = v">
-                            <SelectTrigger Class="w-40 justify-between h-8 text-xs bg-background">
-                                <text class="text-xs">@GetScreenshotModeLabel(ScreenshotMode)</text>
+                            <SelectTrigger Class="w-40 justify-between h-8 text-xs bg-muted text-foreground border-0 shadow-none">
+                                <text class="text-xs text-foreground">@GetScreenshotModeLabel(ScreenshotMode)</text>
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem Value="overlay">原地覆盖译图</SelectItem>
                                 <SelectItem Value="bubble">主气泡多引擎对比</SelectItem>
+                                <SelectItem Value="ocr">仅本地提取文字</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
@@ -106,7 +122,7 @@
                     <div class="setting-row flex items-center justify-between gap-4">
                         <div class="flex min-w-0 flex-1 flex-col gap-0.5">
                             <text class="row-title text-foreground">自动复制首条译文</text>
-                            <text class="row-desc text-muted-foreground">主气泡翻译完成后自动将最快返回的结果写入剪贴板</text>
+                            <text class="row-desc text-muted-foreground">固定区域识别时暂停自动复制</text>
                         </div>
                         <Switch Checked="@AutoCopy" CheckedChanged="v => AutoCopy = v" />
                     </div>
@@ -116,9 +132,31 @@
                     <div class="setting-row flex items-center justify-between gap-4">
                         <div class="flex min-w-0 flex-1 flex-col gap-0.5">
                             <text class="row-title text-foreground">开机自动启动</text>
-                            <text class="row-desc text-muted-foreground">登录 Windows 时静默启动并常驻托盘，无需管理员权限</text>
+                            <text class="row-desc text-muted-foreground">登录后静默驻留托盘</text>
                         </div>
                         <Switch Checked="@AutoStart" CheckedChanged="v => AutoStart = v" />
+                    </div>
+                    <div class="row-divider"></div>
+                    <div class="setting-row flex items-center justify-between gap-3">
+                        <text class="row-title text-foreground">结果字号</text>
+                        <div class="flex items-center gap-2">
+                            <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Xs" Disabled="@(FontSizeValue <= 12)" @onclick="Smaller">减小</Button>
+                            <text class="text-sm">@FontSizeValue px</text>
+                            <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Xs" Disabled="@(FontSizeValue >= 22)" @onclick="Larger">增大</Button>
+                        </div>
+                    </div>
+                    <div class="row-divider"></div>
+                    <div class="setting-row flex items-center justify-between gap-3">
+                        <text class="row-title text-foreground">固定区域检查间隔</text>
+                        <Select Value="@IntervalSeconds.ToString()" ValueChanged="OnInterval">
+                            <SelectTrigger Class="h-8 w-32 justify-between text-xs bg-background text-foreground"><text class="text-xs text-foreground">@IntervalSeconds 秒</text></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem Value="1">1 秒</SelectItem>
+                                <SelectItem Value="3">3 秒</SelectItem>
+                                <SelectItem Value="5">5 秒</SelectItem>
+                                <SelectItem Value="10">10 秒</SelectItem>
+                            </SelectContent>
+                        </Select>
                     </div>
                 </div>
             }
@@ -126,7 +164,7 @@
             {
                 <div class="page-head flex flex-col gap-1">
                     <text class="page-title text-foreground">翻译引擎</text>
-                    <text class="text-xs text-muted-foreground">按需启用内置免密钥服务，或接入自定义 OpenAI 兼容大模型</text>
+                    <text class="text-xs text-muted-foreground">@(OfflineOnly ? "禁止联网已开启，以下引擎暂停使用" : "文本将发送给所有已开启的引擎。全部关闭后，截图仅在本地识字。")</text>
                 </div>
 
                 <div class="settings-card flex flex-col rounded-xl">
@@ -167,7 +205,7 @@
                     </div>
                 </div>
 
-                <div class="settings-card mt-3 flex flex-col rounded-xl">
+                <div class="settings-card section-gap flex flex-col rounded-xl">
                     <div class="engine-row flex items-center justify-between gap-4">
                         <text class="row-title text-foreground">OpenAI 兼容接口</text>
                         <Switch Checked="@EnableOpenAi" CheckedChanged="v => EnableOpenAi = v" />
@@ -179,7 +217,7 @@
                         <div class="openai-form flex flex-col gap-3">
                             <div class="flex flex-col gap-1">
                                 <text class="field-label text-muted-foreground">Base URL</text>
-                                <Input Value="@OpenAiBaseUrl" ValueChanged="v => OpenAiBaseUrl = v ?? string.Empty"
+                                <Input Value="@OpenAiBaseUrl" ValueChanged="OnOpenAiUrlChanged"
                                        Class="h-8 text-xs" Placeholder="https://api.openai.com/v1" />
                             </div>
                             <div class="flex items-center gap-2.5">
@@ -198,6 +236,7 @@
                                             <SelectItem Value="translate">翻译</SelectItem>
                                             <SelectItem Value="polish">润色</SelectItem>
                                             <SelectItem Value="summarize">总结</SelectItem>
+                                            <SelectItem Value="custom">自定义</SelectItem>
                                         </SelectContent>
                                     </Select>
                                 </div>
@@ -207,10 +246,14 @@
                                 <Input Value="@OpenAiApiKey" ValueChanged="v => OpenAiApiKey = v ?? string.Empty"
                                        Class="h-8 text-xs" InputType="password" Placeholder="sk-…" />
                             </div>
+                            <div class="flex flex-col gap-1">
+                                <text class="field-label text-muted-foreground">自定义提示词 · {target} 代表目标语言，原文单独提供</text>
+                                <textarea class="editor prompt w-full" aria-label="自定义提示词" placeholder="保留 Markdown 格式，使用简洁的技术文档风格。" @bind="CustomPrompt"></textarea>
+                            </div>
                             <div class="flex items-center justify-between gap-2 pt-0.5">
-                                <text class="text-xs text-muted-foreground">@TestStatus</text>
+                                <text class="min-w-0 flex-1 text-xs text-muted-foreground">@TestStatus</text>
                                 <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm"
-                                        Disabled="@Testing" @onclick="OnTestOpenAi">
+                                        Disabled="@(Testing || NetworkBlocked)" @onclick="OnTestOpenAi">
                                     @(Testing ? "测试中…" : "测试连接")
                                 </Button>
                             </div>
@@ -222,7 +265,7 @@
             {
                 <div class="page-head flex flex-col gap-1">
                     <text class="page-title text-foreground">文字识别 (OCR)</text>
-                    <text class="text-xs text-muted-foreground">推荐离线 PP-OCRv6 高精度引擎（零残留短命子进程 · 拖框期预热瞬出）</text>
+                    <text class="text-xs text-muted-foreground">@(NetworkBlocked ? "当前仅使用本地识别，退出离线模式并保存后可联网。" : "本地识别在电脑上进行，视觉模型会接收选中的图片。")</text>
                 </div>
 
                 <div class="settings-card flex flex-col rounded-xl">
@@ -232,8 +275,8 @@
                             <text class="row-desc text-muted-foreground">按需选择本地 PP-OCRv6、Windows 内置或在线视觉大模型</text>
                         </div>
                         <Select Value="@OcrEngineMode" ValueChanged="v => OcrEngineMode = v">
-                            <SelectTrigger Class="w-48 justify-between h-8 text-xs bg-background">
-                                <text class="text-xs">@GetOcrModeLabel(OcrEngineMode)</text>
+                            <SelectTrigger Class="w-48 justify-between h-8 text-xs bg-muted text-foreground border-0 shadow-none">
+                                <text class="text-xs text-foreground">@GetOcrModeLabel(OcrEngineMode)</text>
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem Value="paddle">PaddleOCR 本地高精度 (推荐)</SelectItem>
@@ -249,11 +292,11 @@
                         <div class="setting-row flex items-center justify-between gap-4">
                             <div class="flex min-w-0 flex-1 flex-col gap-0.5">
                                 <text class="row-title text-foreground">模型档位</text>
-                                <text class="row-desc text-muted-foreground">纯 CPU AVX2/AVX-512 推理，空闲 30s 进程退出自动归还 100% 内存</text>
+                                <text class="row-desc text-muted-foreground">仅使用 CPU，空闲 30 秒后退出识别进程</text>
                             </div>
                             <Select Value="@PaddleOcrTier" ValueChanged="OnPaddleTierChanged">
-                                <SelectTrigger Class="w-48 justify-between h-8 text-xs bg-background">
-                                    <text class="text-xs">@GetPaddleTierLabel(PaddleOcrTier)</text>
+                                <SelectTrigger Class="w-48 justify-between h-8 text-xs bg-muted text-foreground border-0 shadow-none">
+                                    <text class="text-xs text-foreground">@GetPaddleTierLabel(PaddleOcrTier)</text>
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem Value="small">PP-OCRv6 Small · 25MB (推荐)</SelectItem>
@@ -271,26 +314,28 @@
                                     @if (PaddleModelReady && !PaddleDownloading)
                                     {
                                         <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" @onclick="OnDeletePaddleModels">
-                                            清除缓存
+                                            @(ConfirmModels ? "确认删除" : "删除模型")
                                         </Button>
                                     }
                                     <Button Variant="@(PaddleModelReady ? ButtonVariant.Outline : ButtonVariant.Default)"
                                             Size="ButtonSize.Sm"
-                                            Disabled="@PaddleDownloading"
+                                            Disabled="@(PaddleDownloading || NetworkBlocked)"
                                             @onclick="OnDownloadPaddleModel">
                                         @(PaddleDownloading ? "下载中…" : (PaddleModelReady ? "重新下载" : "一键下载模型"))
                                     </Button>
                                 </div>
                             </div>
-                            <text class="text-xs text-muted-foreground">模型存放于本地 AppData，不增大主程序体积；未下载前截图将自动回退 Windows 本地增强。</text>
+                            @if (!PaddleModelReady)
+                            {
+                                <text class="text-xs text-muted-foreground">未下载模型时，使用 Windows 本地识别。</text>
+                            }
                         </div>
                     }
                     else if (OcrEngineMode == "windows")
                     {
                         <div class="row-divider"></div>
                         <div class="openai-form flex flex-col gap-1.5">
-                            <text class="text-xs text-foreground">已启用：去 ClearType 彩边灰度化 · 并行 2.5× 放大 · 留白防裁切 · 英文自动双语路由</text>
-                            <text class="text-xs text-muted-foreground">零模型下载开销；若需更高英文/混排准确率，推荐切换至「PaddleOCR 本地高精度」。</text>
+                            <text class="text-xs text-foreground">使用 Windows 已安装的 OCR 语言包。</text>
                         </div>
                     }
                     else
@@ -299,14 +344,14 @@
                         <div class="openai-form flex flex-col gap-2.5">
                             <div class="flex items-center gap-1.5">
                                 <text class="text-xs text-muted-foreground">快捷预设：</text>
-                                <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Xs" @onclick="PresetZhipu">智谱 GLM-4V (免费)</Button>
+                                <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Xs" @onclick="PresetZhipu">智谱 GLM-4V</Button>
                                 <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Xs" @onclick="PresetSiliconFlow">硅基 Qwen2.5-VL</Button>
                                 <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Xs" @onclick="PresetOpenAiVision">GPT-4o-mini</Button>
                             </div>
 
                             <div class="flex flex-col gap-1">
                                 <text class="field-label text-muted-foreground">Base URL（OpenAI 兼容接口）</text>
-                                <Input Value="@VisionBaseUrl" ValueChanged="v => VisionBaseUrl = v ?? string.Empty"
+                                <Input Value="@VisionBaseUrl" ValueChanged="OnVisionUrlChanged"
                                        Class="h-8 text-xs" Placeholder="https://open.bigmodel.cn/api/paas/v4" />
                             </div>
 
@@ -328,7 +373,7 @@
                                     <text class="text-xs text-muted-foreground">在线失败时自动回退本地 OCR</text>
                                 </div>
                                 <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm"
-                                        Disabled="@VisionTesting" @onclick="OnTestVisionOcr">
+                                        Disabled="@(VisionTesting || NetworkBlocked)" @onclick="OnTestVisionOcr">
                                     @(VisionTesting ? "测试中…" : "测试识图")
                                 </Button>
                             </div>
@@ -340,6 +385,119 @@
                         </div>
                     }
                 </div>
+            }
+            else if (ActiveTab == "privacy")
+            {
+                <div class="page-head flex flex-col gap-1">
+                    <text class="page-title text-foreground">隐私与数据</text>
+                    <text class="text-xs text-muted-foreground">联网时，原文会发给已启用的翻译引擎。视觉模型还会接收图片。</text>
+                </div>
+                <div class="settings-card flex flex-col rounded-xl">
+                    <div class="setting-row flex items-center justify-between gap-3">
+                        <div class="flex min-w-0 flex-1 flex-col gap-1">
+                            <text class="row-title text-foreground">禁止联网</text>
+                            <text class="row-desc text-muted-foreground">仅使用本地 OCR、术语和记忆。暂停所有 HTTP 请求，包括本机模型、下载和更新。</text>
+                        </div>
+                        <Switch Checked="@OfflineOnly" CheckedChanged="OnOfflineChanged" />
+                    </div>
+                    <div class="row-divider"></div>
+                    <div class="setting-row flex items-center justify-between gap-3">
+                        <div class="flex min-w-0 flex-1 flex-col gap-1">
+                            <text class="row-title text-foreground">保存翻译历史</text>
+                            <text class="row-desc text-muted-foreground">最近 50 条原文和译文以明文保存在本机。关闭后停止新增。</text>
+                        </div>
+                        <Switch Checked="@SaveHistory" CheckedChanged="v => SaveHistory = v" />
+                    </div>
+                    <div class="row-divider"></div>
+                    <div class="setting-row flex items-center justify-between gap-3">
+                        <text class="row-title text-foreground">本地历史 · @Ctrl.HistoryItems.Value.Count 条</text>
+                        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" @onclick="OnClearRecords">@(ConfirmHistory ? "确认清空" : "清空历史")</Button>
+                    </div>
+                    <div class="row-divider"></div>
+                    <div class="setting-row flex items-center justify-between gap-3">
+                        <div class="flex min-w-0 flex-1 flex-col gap-1">
+                            <text class="row-title text-foreground">会话缓存 · @CacheCount 条</text>
+                            <text class="row-desc text-muted-foreground">最多保留 128 条结果，退出程序后释放。</text>
+                        </div>
+                        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" @onclick="OnClearCache">清空缓存</Button>
+                    </div>
+                </div>
+                <text class="section-gap text-xs text-muted-foreground">清空操作立即生效。手动保存的译文可在「术语与记忆」中管理。</text>
+            }
+            else if (ActiveTab == "library")
+            {
+                <div class="page-head flex flex-col gap-1">
+                    <text class="page-title text-foreground">术语与记忆</text>
+                    <text class="text-xs text-muted-foreground">每行一条，区分大小写。省略语言代码时使用默认目标语言。</text>
+                </div>
+                <text class="row-title mb-2 text-foreground">个人术语</text>
+                <textarea class="editor w-full" aria-label="术语对照" placeholder="[zh-HANS] workspace = 工作区" @bind="GlossaryText"></textarea>
+                <text class="mt-2 text-xs text-muted-foreground">例如 [en] 订单状态 = Order Status。整条命中时直接返回，句中术语和反引号代码会用标记保护。</text>
+                <div class="section-gap flex items-center justify-between gap-2">
+                    <text class="text-sm font-medium text-foreground">使用翻译记忆 (@MemoryItems.Count)</text>
+                    <Switch Checked="@UseMemory" CheckedChanged="v => UseMemory = v" />
+                </div>
+                <text class="mt-2 text-xs text-muted-foreground">在结果下点「记住译文」。原文和语言方向相同时优先用本地译文，最多保存 500 条。</text>
+                @if (MemoryItems.Count > 0)
+                {
+                    <div class="mt-3 flex items-center gap-2">
+                        <div class="flex-1"><Input Value="@MemoryQuery" ValueChanged="v => MemoryQuery = v ?? string.Empty" Placeholder="搜索原文或译文" Class="h-8 text-xs" /></div>
+                        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" @onclick="OnClearMemory">@(ConfirmMemory ? "确认清空" : "清空记忆")</Button>
+                    </div>
+                    @foreach (var item in FilteredMemory())
+                    {
+                        <div @key="item.Id" class="memory-row flex items-center justify-between gap-2 py-3">
+                            <div class="flex min-w-0 flex-1 flex-col gap-1">
+                                <text class="text-xs text-muted-foreground">@Languages.GetName(item.SourceLang) → @Languages.GetName(item.TargetLang)</text>
+                                <text class="text-sm text-foreground">@Preview(item.SourceText)</text>
+                                <text class="text-xs text-muted-foreground">@Preview(item.TranslatedText)</text>
+                            </div>
+                            <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Xs" @onclick="() => ForgetItem(item.Id)">删除</Button>
+                        </div>
+                    }
+                }
+            }
+            else if (ActiveTab == "system")
+            {
+                <div class="page-head flex items-center justify-between">
+                    <text class="page-title text-foreground">更新与诊断</text>
+                    <text class="text-xs text-muted-foreground">SottoAwA @UpdateService.DisplayVersion</text>
+                </div>
+                <div class="settings-card flex flex-col rounded-xl">
+                    <div class="setting-row flex items-center justify-between gap-3">
+                        <div class="flex min-w-0 flex-1 flex-col gap-1">
+                            <text class="row-title text-foreground">启动时自动检查更新</text>
+                            <text class="row-desc text-muted-foreground">从 GitHub 获取正式版本，经确认后校验并安装。</text>
+                        </div>
+                        <Switch Checked="@AutoUpdate" CheckedChanged="v => AutoUpdate = v" />
+                    </div>
+                    <div class="row-divider"></div>
+                    <div class="setting-row flex items-center justify-between gap-3">
+                        <text class="min-w-0 flex-1 text-xs text-muted-foreground">@(NetworkBlocked ? "离线模式已暂停检查与下载" : UpdateStatus)</text>
+                        @if (HasUpdate && PortableUpdate.Supported)
+                        {
+                            <Button Variant="ButtonVariant.Default" Size="ButtonSize.Sm" Disabled="@(Updating || NetworkBlocked)" @onclick="OnInstall">安装并重启</Button>
+                        }
+                        else
+                        {
+                            <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" Disabled="@(Updating || NetworkBlocked)" @onclick="OnCheckUpdate">检查更新</Button>
+                        }
+                    </div>
+                </div>
+                <div class="section-gap flex items-center justify-between gap-2">
+                    <text class="text-sm font-medium">本地诊断</text>
+                    <div class="flex items-center gap-1">
+                        <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Xs" @onclick="RefreshDiagnostics">刷新</Button>
+                        <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Xs" @onclick="ClearDiagnostics">清空</Button>
+                        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" Disabled="@Benchmarking" @onclick="OnBenchmark">@(Benchmarking ? "测量中…" : "选择图片测 OCR")</Button>
+                    </div>
+                </div>
+                <text class="mt-2 text-xs text-muted-foreground">本机记录耗时和异常类型。测速使用同一图片进行三次本地识别。</text>
+                @if (BenchmarkStatus.Length > 0)
+                {
+                    <text class="mt-2 text-sm text-foreground">@BenchmarkStatus</text>
+                }
+                <textarea class="editor section-gap w-full" aria-label="本地诊断报告" readonly value="@DiagReport"></textarea>
             }
             else if (ActiveTab == "hotkeys")
             {
@@ -427,13 +585,13 @@
 
                 @if (!string.IsNullOrEmpty(HotKeyHint))
                 {
-                    <div class="hint-banner mt-3 rounded-lg px-3 py-2">
+                    <div class="hint-banner section-gap rounded-lg px-3 py-2">
                         <text class="text-xs text-muted-foreground">@HotKeyHint</text>
                     </div>
                 }
                 else
                 {
-                    <div class="hint-banner mt-3 rounded-lg px-3 py-2">
+                    <div class="hint-banner section-gap rounded-lg px-3 py-2">
                         <text class="text-xs text-muted-foreground">支持 Ctrl / Alt / Shift / Win + 字母、数字或 F1–F12。若提示「被其他软件占用」，可改设为 Alt+Q / Alt+Shift+S 等组合。</text>
                     </div>
                 }
@@ -443,10 +601,10 @@
 
     <!-- Bottom Fixed Action Footer -->
     <div class="footer-bar flex items-center justify-between px-5 py-3">
-        <text class="text-xs text-muted-foreground">@FooterHint</text>
+        <text class="min-w-0 flex-1 text-xs text-muted-foreground">@FooterHint</text>
         <div class="flex items-center gap-2">
             <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" @onclick="OnCancelClick">取消</Button>
-            <Button Variant="ButtonVariant.Default" Size="ButtonSize.Sm" @onclick="OnSaveClick">保存设置</Button>
+            <Button Variant="ButtonVariant.Default" Size="ButtonSize.Sm" Disabled="@(Saving || Updating)" @onclick="OnSaveClick">@(Saving ? "保存中…" : "保存设置")</Button>
         </div>
     </div>
 </div>
@@ -458,6 +616,26 @@
     private readonly Ref<Element> _rootRef = new();
     private AppController Ctrl => AppController.Instance;
 
+    [State] string _customPrompt = "";
+    [State] bool _offlineOnly = false;
+    [State] bool _saveHistory = true;
+    [State] bool _useMemory = true;
+    [State] string _glossaryText = "";
+    [State] string _memoryQuery = "";
+    [State] IReadOnlyList<HistoryItem> _memoryItems = [];
+    [State] bool _confirmHistory = false;
+    [State] bool _confirmMemory = false;
+    [State] int _cacheCount = 0;
+    [State] int _fontSizeValue = 14;
+    [State] int _intervalSeconds = 3;
+    [State] bool _autoUpdate = false;
+    [State] bool _saving = false;
+    [State] bool _updating = false;
+    [State] bool _hasUpdate = false;
+    [State] string _updateStatus = "可手动检查新版本";
+    [State] bool _benchmarking = false;
+    [State] string _benchmarkStatus = "";
+    [State] string _diagReport = "";
     [State] string _activeTab = "general";
     [State] string _themeMode = "system";
     [State] string _defaultTarget = "zh-HANS";
@@ -476,6 +654,7 @@
     [State] string _ocrEngineMode = "paddle";
     [State] string _paddleOcrTier = "small";
     [State] bool _paddleModelReady = false;
+    [State] bool _confirmModels = false;
     [State] bool _paddleDownloading = false;
     [State] string _paddleModelStatus = string.Empty;
     [State] string _visionBaseUrl = "https://open.bigmodel.cn/api/paas/v4";
@@ -491,13 +670,27 @@
     [State] string _hotKeyHint = string.Empty;
     [State] bool _testing = false;
     [State] string _testStatus = string.Empty;
-    [State] string _footerHint = "更改后点击「保存设置」立即生效";
+    [State] string _footerHint = "Ctrl + S 保存 · Esc 取消";
 
     protected override void OnMount()
     {
         base.OnMount();
         var store = Ctrl.Store;
         var s = store.Settings;
+        CustomPrompt = s.OpenAiCustomPrompt ?? "";
+        OfflineOnly = s.OfflineOnly;
+        SaveHistory = s.SaveHistory;
+        UseMemory = s.UseTranslationMemory;
+        GlossaryText = s.Glossary ?? "";
+        FontSizeValue = Math.Clamp(s.ReadingFontSize, 12, 22);
+        IntervalSeconds = Math.Clamp(s.CaptureIntervalSeconds, 1, 30);
+        AutoUpdate = s.AutoCheckUpdates;
+        if (Ctrl.AvailableUpdate is { } update)
+        {
+            DisplayRelease(update);
+            SelectSystemTab();
+        }
+        if (!string.IsNullOrEmpty(store.Warning)) FooterHint = store.Warning;
         ThemeMode = s.ThemeMode;
         DefaultTarget = s.DefaultTargetLang;
         ScreenshotMode = s.ScreenshotMode;
@@ -508,14 +701,14 @@
         EnableBilibili = s.EnableBilibili;
         EnableGoogle = s.EnableGoogle;
         EnableOpenAi = s.EnableOpenAi;
-        OpenAiBaseUrl = s.OpenAiBaseUrl;
+        OpenAiBaseUrl = s.OpenAiBaseUrl ?? "";
         OpenAiModel = s.OpenAiModel;
         OpenAiMode = s.OpenAiMode;
         OpenAiApiKey = store.OpenAiApiKey;
         OcrEngineMode = s.OcrEngineMode;
         PaddleOcrTier = PaddleOcrModelManager.NormalizeTier(s.PaddleOcrTier);
         RefreshPaddleModelState();
-        VisionBaseUrl = s.VisionBaseUrl;
+        VisionBaseUrl = s.VisionBaseUrl ?? "";
         VisionModel = s.VisionModel;
         VisionApiKey = store.VisionApiKey;
         OcrFallbackToLocal = s.OcrFallbackToLocal;
@@ -523,6 +716,196 @@
         HotKeyScreenshot = s.HotKeyScreenshot;
         HotKeySelection = s.HotKeySelection;
     }
+
+    private bool NetworkBlocked => OfflineOnly || Ctrl.Store.Settings.OfflineOnly;
+    private readonly CancellationTokenSource _lifetime = new();
+    private ReleaseInfo? _release;
+
+    protected override void OnUnmount()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+        base.OnUnmount();
+    }
+
+    private void SelectPrivacyTab()
+    {
+        RecordingSlot = "";
+        ActiveTab = "privacy";
+        CacheCount = Ctrl.Orchestrator.CachedCount;
+    }
+
+    private void SelectLibraryTab()
+    {
+        RecordingSlot = "";
+        ActiveTab = "library";
+        MemoryItems = Ctrl.Store.Memory;
+    }
+
+    private void SelectSystemTab()
+    {
+        RecordingSlot = "";
+        ActiveTab = "system";
+        RefreshDiagnostics();
+    }
+
+    private void OnOfflineChanged(bool value)
+    {
+        OfflineOnly = value;
+        FooterHint = value ? "保存后立即禁止联网" : "保存后恢复已启用的网络服务";
+    }
+
+    private void OnClearRecords()
+    {
+        if (!ConfirmHistory) { ConfirmHistory = true; return; }
+        try
+        {
+            Ctrl.Store.ClearHistory();
+            Ctrl.HistoryItems.Value = [];
+            ConfirmHistory = false;
+            OnClearCache();
+            FooterHint = "已清空历史和缓存";
+        }
+        catch (Exception ex) { FooterHint = ex.Message; }
+    }
+
+    private void OnClearCache()
+    {
+        Ctrl.Orchestrator.ClearCache();
+        CacheCount = 0;
+        FooterHint = "已清空缓存";
+    }
+
+    private IEnumerable<HistoryItem> FilteredMemory() => MemoryItems.Where(x =>
+        x.SourceText.Contains(MemoryQuery, StringComparison.OrdinalIgnoreCase) ||
+        x.TranslatedText.Contains(MemoryQuery, StringComparison.OrdinalIgnoreCase));
+
+    private static string Preview(string value) => value.Length <= 68 ? value : value[..68] + "…";
+
+    private void OnClearMemory()
+    {
+        if (!ConfirmMemory) { ConfirmMemory = true; return; }
+        ForgetItem(null);
+        ConfirmMemory = false;
+    }
+
+    private void ForgetItem(string? id)
+    {
+        try
+        {
+            Ctrl.Store.Forget(id);
+            Ctrl.Orchestrator.ClearCache();
+            MemoryItems = Ctrl.Store.Memory;
+            FooterHint = "已更新本地记忆";
+        }
+        catch (Exception ex) { FooterHint = ex.Message; }
+    }
+
+    private void RefreshDiagnostics() => DiagReport = Diagnostics.Report();
+    private void ClearDiagnostics()
+    {
+        try { Diagnostics.Clear(); RefreshDiagnostics(); }
+        catch (Exception ex) { FooterHint = ex.Message; }
+    }
+
+    private void DisplayRelease(ReleaseInfo? release)
+    {
+        _release = release;
+        HasUpdate = release is not null;
+        UpdateStatus = release is null ? "当前已是最新版本" : $"发现新版 {release.Version}" +
+            (PortableUpdate.Supported ? "，安装前请保存设置" : "，请使用官方单文件版本安装");
+    }
+
+    private async void OnCheckUpdate()
+    {
+        if (NetworkBlocked || Updating) return;
+        Updating = true;
+        UpdateStatus = "正在查询 GitHub…";
+        var token = _lifetime.Token;
+        try
+        {
+            var release = await UpdateService.CheckAsync(token);
+            Ctrl.PostToUi(() =>
+            {
+                if (token.IsCancellationRequested) return;
+                Ctrl.ShowUpdate(release);
+                DisplayRelease(release);
+                Updating = false;
+            });
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Log("update.check", ex);
+            Ctrl.PostToUi(() => { if (!token.IsCancellationRequested) { Updating = false; UpdateStatus = "检查失败，请稍后重试"; } });
+        }
+    }
+
+    private async void OnInstall()
+    {
+        if (NetworkBlocked || Updating || _release is null || !PortableUpdate.Supported) return;
+        Updating = true;
+        UpdateStatus = "正在下载并校验 SHA-256…";
+        var token = _lifetime.Token;
+        try
+        {
+            string path = await UpdateService.DownloadAsync(_release, token);
+            Ctrl.PostToUi(() =>
+            {
+                if (token.IsCancellationRequested) return;
+                try
+                {
+                    if (NetworkBlocked) { Updating = false; return; }
+                    PortableUpdate.Start(path);
+                    Ctrl.QuitApplication();
+                }
+                catch (Exception ex) { Diagnostics.Log("update.run", ex); Updating = false; UpdateStatus = "无法启动更新程序"; }
+            });
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Log("update.download", ex);
+            Ctrl.PostToUi(() => { if (!token.IsCancellationRequested) { Updating = false; UpdateStatus = "更新失败，请检查网络及目录写入权限"; } });
+        }
+    }
+
+    private async void OnBenchmark()
+    {
+        if (Benchmarking) return;
+        Benchmarking = true;
+        BenchmarkStatus = "";
+        var token = _lifetime.Token;
+        try
+        {
+            var pick = await Platform.Files.PickFilesAsync(ImageFiles.Options(false), token);
+            if (!pick.IsOk || pick.Value is not { Count: > 0 } files) return;
+            var report = await Task.Run(async () =>
+            {
+                using var image = await ImageFiles.ReadAsync(files[0], token);
+                var times = new long[3];
+                int count = 0;
+                for (int i = 0; i < times.Length; i++)
+                {
+                    var timer = System.Diagnostics.Stopwatch.StartNew();
+                    count = (await Ctrl.RecognizeImageAsync(image, token, localOnly: true)).Count;
+                    times[i] = timer.ElapsedMilliseconds;
+                }
+                return $"{image.Width} × {image.Height} · {count} 行 · 首次 {times[0]} ms · 后两次平均 {(times[1] + times[2]) / 2} ms";
+            }, token);
+            Ctrl.PostToUi(() => { if (!token.IsCancellationRequested) BenchmarkStatus = report; });
+        }
+        catch (Exception ex)
+        {
+            Ctrl.PostToUi(() => { if (!token.IsCancellationRequested) BenchmarkStatus = "测试失败 · " + ex.Message; });
+        }
+        finally
+        {
+            Ctrl.PostToUi(() => { if (!token.IsCancellationRequested) { Benchmarking = false; RefreshDiagnostics(); } });
+        }
+    }
+
+    private void Smaller() => FontSizeValue = Math.Max(12, FontSizeValue - 1);
+    private void Larger() => FontSizeValue = Math.Min(22, FontSizeValue + 1);
+    private void OnInterval(string value) { if (int.TryParse(value, out int seconds)) IntervalSeconds = seconds; }
 
     private static string GetThemeLabel(string mode) => mode switch
     {
@@ -533,6 +916,7 @@
 
     private static string GetScreenshotModeLabel(string mode) => mode switch
     {
+        "ocr" => "仅本地提取文字",
         "bubble" => "主气泡多引擎对比",
         _ => "原地覆盖译图",
     };
@@ -559,6 +943,7 @@
 
     private void OnPaddleTierChanged(string tier)
     {
+        ConfirmModels = false;
         PaddleOcrTier = PaddleOcrModelManager.NormalizeTier(tier);
         if (!PaddleDownloading)
             RefreshPaddleModelState();
@@ -566,13 +951,14 @@
 
     private async void OnDownloadPaddleModel()
     {
-        if (PaddleDownloading) return;
+        if (PaddleDownloading || NetworkBlocked) return;
         PaddleDownloading = true;
         string tier = PaddleOcrTier;
         PaddleModelStatus = "准备下载离线模型…";
         try
         {
-            using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+            using var cts = NetworkGate.Begin(_lifetime.Token);
+            cts.CancelAfter(TimeSpan.FromMinutes(3));
             await PaddleOcrModelManager.DownloadTierAsync(tier, msg =>
             {
                 Ctrl.PostToUi(() => PaddleModelStatus = msg);
@@ -598,10 +984,21 @@
     private void OnDeletePaddleModels()
     {
         if (PaddleDownloading) return;
-        Ctrl.PaddleOcr.StopWorkerNow();
-        PaddleOcrModelManager.DeleteAllModels();
-        RefreshPaddleModelState();
-        FooterHint = "已清除离线 OCR 模型缓存";
+        if (!ConfirmModels)
+        {
+            ConfirmModels = true;
+            FooterHint = "将删除所有已下载的 OCR 模型";
+            return;
+        }
+        ConfirmModels = false;
+        try
+        {
+            Ctrl.PaddleOcr.StopWorkerNow();
+            PaddleOcrModelManager.DeleteAllModels();
+            RefreshPaddleModelState();
+            FooterHint = PaddleModelReady ? "模型正在使用，请稍后重试" : "已删除本地 OCR 模型";
+        }
+        catch (Exception ex) { FooterHint = "删除失败 · " + ex.Message; }
     }
 
     private string GetHotKeyBoxText(string slot, string value)
@@ -621,9 +1018,43 @@
     private void SelectEnginesTab() { RecordingSlot = string.Empty; ActiveTab = "engines"; }
     private void SelectOcrTab() { RecordingSlot = string.Empty; ActiveTab = "ocr"; }
     private void SelectHotKeysTab() { ActiveTab = "hotkeys"; }
-    private void PresetZhipu() { VisionBaseUrl = "https://open.bigmodel.cn/api/paas/v4"; VisionModel = "glm-4v-flash"; VisionTestStatus = "已填入智谱免费视觉模型，请填写智谱 API Key"; }
-    private void PresetSiliconFlow() { VisionBaseUrl = "https://api.siliconflow.cn/v1"; VisionModel = "Qwen/Qwen2.5-VL-72B-Instruct"; VisionTestStatus = "已填入硅基流动 Qwen2.5-VL，请填写 API Key"; }
-    private void PresetOpenAiVision() { VisionBaseUrl = "https://api.openai.com/v1"; VisionModel = "gpt-4o-mini"; VisionTestStatus = "已填入 OpenAI GPT-4o-mini，请填写 API Key"; }
+    private static bool SameOrigin(string current, string next) =>
+        Uri.TryCreate(current, UriKind.Absolute, out var original) &&
+        Uri.TryCreate(next, UriKind.Absolute, out var destination) &&
+        original.Scheme == destination.Scheme && original.Host == destination.Host && original.Port == destination.Port;
+
+    private void OnOpenAiUrlChanged(string? value)
+    {
+        string next = value ?? "";
+        if (OpenAiApiKey.Length > 0 && !SameOrigin(OpenAiBaseUrl, next))
+        {
+            OpenAiApiKey = "";
+            TestStatus = "服务地址已更换，请填写对应的 API Key";
+        }
+        OpenAiBaseUrl = next;
+    }
+
+    private void OnVisionUrlChanged(string? value)
+    {
+        string next = value ?? "";
+        if (VisionApiKey.Length > 0 && !SameOrigin(VisionBaseUrl, next))
+        {
+            VisionApiKey = "";
+            VisionTestStatus = "服务地址已更换，请填写对应的 API Key";
+        }
+        VisionBaseUrl = next;
+    }
+
+    private void SetVisionPreset(string url, string model)
+    {
+        OnVisionUrlChanged(url);
+        VisionModel = model;
+        VisionTestStatus = VisionApiKey.Length > 0 ? "已切换视觉模型" : "请填写对应的 API Key";
+    }
+
+    private void PresetZhipu() => SetVisionPreset("https://open.bigmodel.cn/api/paas/v4", "glm-4v-flash");
+    private void PresetSiliconFlow() => SetVisionPreset("https://api.siliconflow.cn/v1", "Qwen/Qwen2.5-VL-72B-Instruct");
+    private void PresetOpenAiVision() => SetVisionPreset("https://api.openai.com/v1", "gpt-4o-mini");
     private void RecordBubble() => StartRecording("bubble");
     private void RecordScreenshot() => StartRecording("screenshot");
     private void RecordSelection() => StartRecording("selection");
@@ -669,7 +1100,12 @@
 
     private void OnGlobalKeyDown(KeyEvent e)
     {
-        if (string.IsNullOrEmpty(RecordingSlot)) return;
+        if (string.IsNullOrEmpty(RecordingSlot))
+        {
+            if (e.PhysicalKey == PhysicalKey.Escape) OnCancelClick();
+            if (e.HasPrimaryModifier && e.PhysicalKey == PhysicalKey.KeyS) { e.PreventDefault(); OnSaveClick(); }
+            return;
+        }
 
         if (e.PhysicalKey == PhysicalKey.Escape)
         {
@@ -734,12 +1170,19 @@
         HotKeyBubble = HotKeyBubble.Trim(),
         HotKeyScreenshot = HotKeyScreenshot.Trim(),
         HotKeySelection = HotKeySelection.Trim(),
-        ReadingFontSize = Ctrl.Store.Settings.ReadingFontSize,
+        ReadingFontSize = FontSizeValue,
+        OfflineOnly = OfflineOnly,
+        SaveHistory = SaveHistory,
+        UseTranslationMemory = UseMemory,
+        Glossary = GlossaryText.Trim(),
+        OpenAiCustomPrompt = CustomPrompt.Trim(),
+        CaptureIntervalSeconds = IntervalSeconds,
+        AutoCheckUpdates = AutoUpdate,
     };
 
     private async void OnTestOpenAi()
     {
-        if (Testing) return;
+        if (Testing || NetworkBlocked) return;
         Testing = true;
         TestStatus = "正在发送测试请求…";
         var draft = BuildDraft();
@@ -747,7 +1190,8 @@
 
         try
         {
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+            using var cts = NetworkGate.Begin(_lifetime.Token);
+            cts.CancelAfter(TimeSpan.FromSeconds(12));
             string reply = await Ctrl.Orchestrator.TestOpenAiAsync(draft, key, cts.Token);
             Ctrl.PostToUi(() =>
             {
@@ -767,7 +1211,7 @@
 
     private async void OnTestVisionOcr()
     {
-        if (VisionTesting) return;
+        if (VisionTesting || NetworkBlocked) return;
         VisionTesting = true;
         VisionTestStatus = "正在发送测试图验证连接…";
         string url = VisionBaseUrl.Trim();
@@ -776,7 +1220,8 @@
 
         try
         {
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            using var cts = NetworkGate.Begin(_lifetime.Token);
+            cts.CancelAfter(TimeSpan.FromSeconds(20));
             string reply = await Ctrl.VisionOcr.TestConnectionAsync(url, model, key, cts.Token);
             Ctrl.PostToUi(() =>
             {
@@ -797,17 +1242,33 @@
     private async void OnSaveClick()
     {
         RecordingSlot = string.Empty;
+        if (Saving || Updating) return;
         var draft = BuildDraft();
-        Win32AutoStart.SetEnabled(draft.AutoStart);
-        await Ctrl.Store.SaveSettingsAsync(draft, OpenAiApiKey, VisionApiKey);
-        Ctrl.PostToUi(() =>
+        Saving = true;
+        try
         {
-            OnSaved?.Invoke();
-            OnRequestClose?.Invoke();
-        });
+            _ = new Glossary(draft.Glossary, draft.DefaultTargetLang);
+            if (draft.EnableOpenAi && draft.OpenAiMode == "custom" && draft.OpenAiCustomPrompt.Length == 0)
+                throw new InvalidOperationException("请填写自定义提示词");
+            await Ctrl.Store.SaveSettingsAsync(draft, OpenAiApiKey, VisionApiKey);
+            bool startOk = Win32AutoStart.IsEnabled() == draft.AutoStart || Win32AutoStart.SetEnabled(draft.AutoStart);
+            Ctrl.PostToUi(() =>
+            {
+                Saving = false;
+                OnSaved?.Invoke();
+                if (!startOk) FooterHint = "开机启动设置失败，请检查系统权限";
+                else if (!string.IsNullOrEmpty(Ctrl.Store.Warning)) FooterHint = Ctrl.Store.Warning;
+                else OnRequestClose?.Invoke();
+            });
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Log("settings.save", ex);
+            Ctrl.PostToUi(() => { Saving = false; FooterHint = "保存失败 · " + ex.Message; });
+        }
     }
 
-    private void OnCancelClick() => OnRequestClose?.Invoke();
+    private void OnCancelClick() { if (!Saving) OnRequestClose?.Invoke(); }
 }
 
 <style>
@@ -816,7 +1277,7 @@
     }
 
     .nav-rail {
-        width: 164px;
+        width: 158px;
         padding: 16px 10px;
         background-color: var(--muted);
         border-right: 1px solid var(--border);
@@ -824,14 +1285,14 @@
     }
 
     .nav-group-title {
-        padding: 4px 10px 6px 10px;
+        padding: 6px 10px 18px 10px;
     }
 
     .nav-item {
         display: flex;
         align-items: center;
         gap: 9px;
-        height: 34px;
+        height: 37px;
         padding: 0 10px;
         border-radius: 7px;
         color: var(--muted-foreground);
@@ -839,18 +1300,19 @@
     }
 
     .nav-item:hover {
+        font-weight: 500;
         color: var(--foreground);
         background-color: rgba(128, 128, 128, 0.10);
     }
 
     .nav-item-active {
-        color: #2f7fe8;
+        color: var(--foreground);
         font-weight: 500;
         background-color: rgba(47, 127, 232, 0.13);
     }
 
     .detail-pane {
-        padding: 20px 24px 20px 24px;
+        padding: 22px 24px;
     }
 
     .page-head {
@@ -858,15 +1320,34 @@
     }
 
     .page-title {
-        font-size: 17px;
+        font-size: 19px;
         font-weight: 600;
     }
 
-    .settings-card {
-        background-color: var(--muted);
-        border: 1px solid var(--border);
-        overflow: hidden;
+    .section-gap {
+        margin-top: 16px;
     }
+
+    .settings-card {
+        background-color: var(--background);
+        border: 1px solid var(--border);
+        flex-shrink: 0;
+    }
+
+    .editor {
+        min-height: 132px;
+        padding: 12px;
+        border: 1px solid var(--border);
+        background-color: var(--muted);
+        border-radius: 8px;
+        color: var(--foreground);
+        line-height: 1.55;
+        font-size: 13px;
+        resize: none;
+    }
+    .editor:focus { border-color: var(--primary); }
+    .prompt { min-height: 86px; }
+    .memory-row { border-bottom: 1px solid var(--border); }
 
     .setting-row {
         padding: 12px 16px;
@@ -923,13 +1404,13 @@
     }
 
     .hotkey-box:hover {
-        border-color: #2f7fe8;
+        border-color: var(--primary);
     }
 
     .hotkey-box-recording {
-        border-color: #2f7fe8;
+        border-color: var(--primary);
         background-color: rgba(47, 127, 232, 0.14);
-        color: #2f7fe8;
+        color: var(--primary);
     }
 
     .clear-hk-btn {

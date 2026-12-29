@@ -81,13 +81,16 @@ public static partial class Win32SelectionReader
         string? selected = null;
         if (changed)
         {
+            uint copiedSequence = GetClipboardSequenceNumber();
             try { selected = await clipboard.GetTextAsync(); } catch { }
+            if (GetClipboardSequenceNumber() != copiedSequence) return null;
             // Restore original clipboard text best-effort
             if (backup is not null && backup != selected)
             {
                 _ = Task.Run(async () =>
                 {
                     await Task.Delay(80);
+                    if (GetClipboardSequenceNumber() != copiedSequence) return;
                     try { await clipboard.SetTextAsync(backup); } catch { }
                 });
             }

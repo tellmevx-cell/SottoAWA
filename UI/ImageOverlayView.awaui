@@ -5,13 +5,13 @@
     <div class="overlay-header flex items-center justify-between px-3">
         <div class="drag-strip flex flex-1 items-center gap-1.5" @onpointerdown="OnDragPointerDown">
             <Svg Document="@BrandIcons.SottoMark" Class="w-4 h-4" />
-            <text class="text-xs font-medium text-muted-foreground">截图翻译</text>
+            <text class="text-sm font-medium text-foreground">截图翻译</text>
             @if (Regions.Count > 0)
             {
                 <text class="text-xs text-muted-foreground">· 已识别 @Regions.Count 处文字</text>
             }
         </div>
-        <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="tb-btn"
+        <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="h-7 w-7 text-muted-foreground"
                 aria-label="关闭 (Esc)" @onclick="OnCloseClick">
             <Icon Document="@LucideIcons.X" Size="13px" />
         </Button>
@@ -118,7 +118,7 @@
         <div class="text-drawer flex gap-3 px-3 py-2.5">
             <div class="text-col flex min-w-0 flex-1 flex-col gap-1.5">
                 <div class="flex items-center justify-between">
-                    <text class="text-xs font-medium text-muted-foreground">识别原文（可自由选中复制）</text>
+                    <text class="text-xs font-medium text-muted-foreground">识别原文</text>
                     <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Xs" Class="drawer-copy-btn"
                             @onclick="OnCopyAllSource">
                         <Icon Document="@LucideIcons.Copy" Size="12px" />
@@ -132,7 +132,7 @@
 
             <div class="text-col flex min-w-0 flex-1 flex-col gap-1.5">
                 <div class="flex items-center justify-between">
-                    <text class="text-xs font-medium text-muted-foreground">翻译结果（可自由选中复制）</text>
+                    <text class="text-xs font-medium text-muted-foreground">译文</text>
                     <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Xs" Class="drawer-copy-btn"
                             Disabled="@(!HasTranslation)" @onclick="OnCopyAllText">
                         <Icon Document="@LucideIcons.Copy" Size="12px" />
@@ -192,7 +192,7 @@
                     Disabled="@(Regions.Count == 0)"
                     @onclick="OnToggleTextPanel">
                 <Icon Document="@LucideIcons.FileText" Size="13px" />
-                <text class="text-xs">原文</text>
+                <text class="text-xs">文本</text>
             </Button>
         </div>
 
@@ -243,10 +243,7 @@
                 <Icon Document="@LucideIcons.RefreshCw" Size="13px" />
             </Button>
 
-            <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="tb-btn"
-                    aria-label="关闭 (Esc)" @onclick="OnCloseClick">
-                <Icon Document="@LucideIcons.X" Size="14px" />
-            </Button>
+
         </div>
     </div>
 </div>
@@ -301,6 +298,14 @@
         base.OnUnmount();
     }
 
+    public void StopPending()
+    {
+        if (!IsBusy) return;
+        _cts?.Cancel();
+        Phase = OverlayPhase.Error;
+        ErrorMessage = "设置已更新，请重新翻译";
+    }
+
     private void StartOcrAndTranslate()
     {
         if (SourceBitmap is null) return;
@@ -312,15 +317,24 @@
         Phase = OverlayPhase.Recognizing;
         ErrorMessage = string.Empty;
 
-        var bmp = SourceBitmap;
+        var bmp = new Bitmap(SourceBitmap.Size, SourceBitmap.Format);
+        SourceBitmap.CopyTo(bmp);
+        string source = SourceLang;
+        string target = TargetLang;
+        var token = cts.Token;
         var ctrl = AppController.Instance;
 
         _ = Task.Run(async () =>
         {
             try
             {
-                var lines = await ctrl.RecognizeImageAsync(bmp, cts.Token);
-                var extracted = ImageTranslateEngine.ExtractRegions(bmp, lines);
+                IReadOnlyList<OcrRegion> extracted;
+                using (bmp)
+                {
+                    token.ThrowIfCancellationRequested();
+                    var lines = await ctrl.RecognizeImageAsync(bmp, token);
+                    extracted = ImageTranslateEngine.ExtractRegions(bmp, lines);
+                }
 
                 if (extracted.Count == 0)
                 {
@@ -340,9 +354,9 @@
                     Phase = OverlayPhase.Translating;
                 });
 
-                await RunTranslateRegionsAsync(extracted, cts.Token);
+                await RunTranslateRegionsAsync(extracted, source, target, token, false);
             }
-            catch (OperationCanceledException) { }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { }
             catch (Exception ex)
             {
                 ctrl.PostToUi(() =>
@@ -352,18 +366,21 @@
                     ErrorMessage = ex.Message;
                 });
             }
-        }, cts.Token);
+        });
     }
 
     private void RetranslateExisting()
     {
         var current = Regions;
+        string source = SourceLang;
+        string target = TargetLang;
         if (current.Count == 0) return;
         _cts?.Cancel();
         _cts?.Dispose();
         var cts = new CancellationTokenSource();
         _cts = cts;
 
+        var token = cts.Token;
         Phase = OverlayPhase.Translating;
         ErrorMessage = string.Empty;
 
@@ -371,9 +388,9 @@
         {
             try
             {
-                await RunTranslateRegionsAsync(current, cts.Token);
+                await RunTranslateRegionsAsync(current, source, target, token, true);
             }
-            catch (OperationCanceledException) { }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { }
             catch (Exception ex)
             {
                 AppController.Instance.PostToUi(() =>
@@ -386,20 +403,14 @@
         }, cts.Token);
     }
 
-    private async Task RunTranslateRegionsAsync(IReadOnlyList<OcrRegion> regions, CancellationToken ct)
+    private static string CompactLabel(string code) => Languages.TargetList.FirstOrDefault(l => l.Code == code)?.ShortName ?? code;
+
+    private async Task RunTranslateRegionsAsync(IReadOnlyList<OcrRegion> regions, string source, string target, CancellationToken ct, bool refresh)
     {
         var ctrl = AppController.Instance;
-        var providers = ctrl.Orchestrator.GetEnabledProviders();
-        string srcLang = SourceLang;
-        string tgtLang = TargetLang;
-
-        var (translated, detected, resolvedTarget) = await ImageTranslateEngine.TranslateRegionsAsync(
-            regions,
-            srcLang,
-            tgtLang,
-            ctrl.Store.Settings.DefaultTargetLang,
-            providers,
-            onProgress: (partial, det, tgt) =>
+        var (translated, detected, resolvedTarget) = await ctrl.Orchestrator.TranslateRegionsAsync(
+            regions, source, target,
+            (partial, det, tgt) =>
             {
                 ctrl.PostToUi(() =>
                 {
@@ -409,15 +420,15 @@
                     ResolvedTarget = tgt;
                 });
             },
-            ct);
+            ct, refresh);
 
         string joinedSrc = string.Join("\n", translated.Select(r => r.SourceText));
         string joinedDst = string.Join("\n", translated.Select(r => r.TranslatedText));
-        ctrl.Store.AddHistory(joinedSrc, joinedDst, detected, resolvedTarget, "截图翻译");
 
         ctrl.PostToUi(() =>
         {
             if (ct.IsCancellationRequested) return;
+            ctrl.Store.AddHistory(joinedSrc, joinedDst, detected, resolvedTarget, "截图翻译");
             Regions = translated;
             DetectedLang = detected;
             ResolvedTarget = resolvedTarget;
@@ -491,14 +502,14 @@
     private string GetSourceLabel()
     {
         if (SourceLang == "auto" && !string.IsNullOrEmpty(DetectedLang))
-            return "自动 · " + Languages.GetName(DetectedLang);
+            return "自动 · " + CompactLabel(DetectedLang);
         return Languages.GetName(SourceLang, isSource: true);
     }
 
     private string GetTargetLabel()
     {
         if (TargetLang == "auto" && !string.IsNullOrEmpty(ResolvedTarget))
-            return "自动 · " + Languages.GetName(ResolvedTarget);
+            return "自动 · " + CompactLabel(ResolvedTarget);
         return Languages.GetName(TargetLang, isSource: false);
     }
 
@@ -688,7 +699,7 @@
     }
 
     .overlay-header {
-        height: 30px;
+        height: 36px;
         border-bottom: 1px solid var(--border);
         background-color: var(--background);
         user-select: none;
@@ -836,7 +847,7 @@
     }
 
     .toolbar-bar {
-        height: 42px;
+        height: 46px;
         border-top: 1px solid var(--border);
         background-color: var(--background);
         user-select: none;

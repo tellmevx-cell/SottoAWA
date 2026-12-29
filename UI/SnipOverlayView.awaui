@@ -14,7 +14,7 @@
         <div class="snip-hint-wrap">
             <div class="snip-hint-pill flex items-center gap-2">
                 <Svg Document="@BrandIcons.CropSnip" Class="w-3.5 h-3.5" />
-                <text class="text-xs text-white">拖动框选任意屏幕区域 · 右键或 Esc 取消</text>
+                <text class="text-xs text-white">@Hint</text>
             </div>
         </div>
     }
@@ -22,6 +22,7 @@
 
 @code {
     public CapturedMonitor? Monitor { get; set; }
+    public string Hint { get; set; } = "拖动框选 · Esc 取消";
     public bool ShowHint { get; set; } = true;
     public Action<CapturedMonitor, SottoAwA.Core.PixelRect, Rect>? OnCompleted { get; set; }
     public Action? OnDragStarted { get; set; }

@@ -12,18 +12,26 @@
   <img src="https://img.shields.io/badge/Framework-AwAUI%200.3-2F7FE8" alt="AwAUI">
   <img src="https://img.shields.io/badge/.NET-11%20NativeAOT-512BD4" alt=".NET NativeAOT">
   <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6" alt="Windows">
-  <img src="https://img.shields.io/badge/Single%20EXE-17.6%20MB-success" alt="Binary Size">
+  <img src="https://img.shields.io/badge/Single%20EXE-17.9%20MiB-success" alt="Binary Size">
   <img src="https://img.shields.io/badge/Memory-~30%20MB-brightgreen" alt="Memory">
   <img src="https://img.shields.io/badge/License-MIT-lightgrey" alt="License">
 </p>
 
 <p align="center">
-  多引擎同屏对比 · 网易有道风格截图原地译图 · 纯 C# SIMD PP-OCRv6 高精度离线识图 · 多屏无缝框选 · 17.6 MB 单文件 NativeAOT
+  多引擎同屏对比 · 网易有道风格截图原地译图 · 纯 C# SIMD PP-OCRv6 高精度离线识图 · 多屏无缝框选 · 17.9 MiB 单文件 NativeAOT
 </p>
 
 ---
 
-## 界面预览
+## 0.9.0 使用指南
+
+- 主面板左上角切换操作。除多引擎翻译外，代码命名、提交说明、注释翻译、报错分析、技术文档解释、润色、总结和自定义指令都使用已启用的 OpenAI 兼容服务。提示词中的 `{target}` 会替换为目标语言。
+- 「提取文字」只在本机识别。需要完全离线时，打开「隐私与数据 → 禁止联网」并保存。这会暂停所有 HTTP 请求，包括本机 Ollama、模型下载和版本检查。离线时可用已安装的 OCR 模型、系统 OCR 和本地精确匹配。
+- 「固定区域」只在画面改变后重新识别，文字变化时才提交翻译。隐藏面板或点击停止即可结束。「批量图片」可选择本地提取或翻译，按图片保留失败信息，完成或停止后可导出 TXT。
+- 在「术语与记忆」逐行填写 `[zh-HANS] workspace = 工作区`。省略前缀时使用默认目标语言。点击结果下的「记住译文」可保存最多 500 条本地记忆。最近 50 条历史和最多 128 条会话缓存可以单独清空。
+- 密钥保存在系统凭据中。系统凭据不可用时，新密钥仅在本次运行有效。「更新与诊断」支持本地 OCR 测速和手动检查更新。启动检查默认关闭，确认安装后校验官方 SHA-256 清单并重启。
+
+## 界面预览（早期版本）
 
 ### 1. 翻译主气泡（多引擎对比 · 词典音标 · 开发者命名一键复制）
 
@@ -71,12 +79,12 @@
 
 ### 1. 极致轻量与原生性能（NativeAOT 优化）
 - **纯 C# 原生渲染**：基于 [AwAUI](https://awaui.com/)（Shadcn + Tailwind v4 + Lucide），**零 WebView / Electron 捆绑**，`.awaui` 模板与 JSON 序列化全部在编译期通过 Roslyn 源码生成，实现零反射 NativeAOT。
-- **单文件极小体积**：NativeAOT 发布后仅 **1 个独立 `SottoAwA.exe`（约 17.6 MB，内置纯 C# SIMD PP-OCRv6 推理引擎）**，免安装 .NET 运行时，拷贝即用。
+- **单文件极小体积**：NativeAOT 发布后仅 **1 个独立 `SottoAwA.exe`（约 17.9 MiB，内置纯 C# SIMD PP-OCRv6 推理引擎）**，免安装 .NET 运行时，拷贝即用。
 - **超低内存占用**：默认启用低内存软件渲染器（支持 `--gpu` 切换 GPU 渲染），冷启动约 **240 ms**，私有内存仅 **~30 MB**；隐藏至系统托盘时自动触发 `UIHost.TrimMemory(true)` 主动回收闲置内存。
 - **三档高精度 OCR（零残留架构）**：
-  - **PaddleOCR 本地高精度（PP-OCRv6，推荐）**：基于 [Sdcb.SimdPaddleOCR](https://github.com/sdcb/SimdPaddleOCR) 纯 C# AVX2/AVX-512 推理引擎，采用**同 EXE 短命二进制子进程（`--ocr-worker`）+ 拖框期隐形预热**，零 PNG/Base64 编解码，子进程冷启仅 **44 ms**（拖框预热后感知 **0 ms**）、`Small` 档单次识别 **~95 ms**、中英混排近 100% 准确，空闲 30 秒退出 **100% 归还系统内存**；支持设置页一键按需下载 `Small (25 MB)` / `Tiny (5.5 MB)` / `双模型级联`。
+  - **PaddleOCR 本地高精度（PP-OCRv6，推荐）**：基于 [Sdcb.SimdPaddleOCR](https://github.com/sdcb/SimdPaddleOCR) 纯 C# AVX2/AVX-512 推理引擎，采用**同 EXE 短命二进制子进程（`--ocr-worker`）+ 拖框期隐形预热**，零 PNG/Base64 编解码，空闲 30 秒后子进程退出。支持按需下载 `Small (25 MB)` / `Tiny (5.5 MB)` / `双模型级联`。
   - **Windows 本地增强（免下载开箱兜底）**：内置纯 C# 去 ClearType 彩边灰度化、并行定点 2.5× 放大、24px 边缘留白与英文自动双语路由。
-  - **在线视觉大模型 OCR**：支持任意 OpenAI 兼容视觉接口（内置智谱免费 `GLM-4V-Flash`、硅基流动 `Qwen2.5-VL`、OpenAI `GPT-4o-mini` 预设及本地 Ollama），输出归一化坐标框并支持失败自动回退本地 OCR。
+  - **在线视觉大模型 OCR**：支持任意 OpenAI 兼容视觉接口（内置智谱 `GLM-4V-Flash`、硅基流动 `Qwen2.5-VL`、OpenAI `GPT-4o-mini` 预设及本地 Ollama），输出归一化坐标框并支持失败自动回退本地 OCR。
 
 ### 2. 网易有道风格 · 截图原地覆盖翻译
 - **原生多屏同步冻结**：使用纯 Win32 GDI `EnumDisplayMonitors` + `BitBlt` 一次捕获全部显示器（支持多屏、负坐标副屏与混合 DPI）；主窗在 A 屏触发，鼠标移到 B 屏即可直接框选，结果窗就地弹出在目标屏幕。
@@ -131,7 +139,7 @@ dotnet run --project SottoAwA.csproj
 dotnet publish SottoAwA.csproj -c Release -r win-x64 --self-contained false -o publish/win-x64-fdd
 ```
 
-### 发布 NativeAOT 单文件原生可执行程序（零依赖，约 17.6 MB）
+### 发布 NativeAOT 单文件原生可执行程序（零依赖，约 17.9 MiB）
 ```powershell
 dotnet publish SottoAwA.csproj -c Release -r win-x64 -p:NativeAot=true -o publish/win-x64-aot
 ```
@@ -151,7 +159,7 @@ SottoAwA/
 │   └── SettingsStore.cs              # 本地配置、最近 50 条历史与系统密钥托管
 ├── Platform/
 │   ├── Win32ScreenCapture.cs         # 纯 Win32 GDI 并行多屏截屏 + SIMD Alpha 填充直出 Bitmap
-│   ├── PaddleOcrEngine.cs            # 同 EXE 短命二进制子进程宿主（拖框预热 + 30s 归还 100% 内存）
+│   ├── PaddleOcrEngine.cs            # 同 EXE 短命二进制子进程宿主（拖框预热 + 空闲 30 秒后退出）
 │   ├── PaddleOcrWorker.cs            # 纯 C# AVX2/AVX-512 PP-OCRv6（Small/Tiny/级联）推理子进程
 │   ├── PaddleOcrModelManager.cs      # NativeAOT 安全按需下载与 PE 资源解压管理器
 │   ├── WindowsOcrEngine.cs           # 按需唤醒 & 并行预处理的 Windows.Media.Ocr 兜底引擎
