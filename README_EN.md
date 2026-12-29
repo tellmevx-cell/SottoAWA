@@ -12,13 +12,13 @@
   <img src="https://img.shields.io/badge/Framework-AwAUI%200.3-2F7FE8" alt="AwAUI">
   <img src="https://img.shields.io/badge/.NET-11%20NativeAOT-512BD4" alt=".NET NativeAOT">
   <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6" alt="Windows">
-  <img src="https://img.shields.io/badge/Single%20EXE-13.6%20MB-success" alt="Binary Size">
+  <img src="https://img.shields.io/badge/Single%20EXE-13.8%20MB-success" alt="Binary Size">
   <img src="https://img.shields.io/badge/Memory-~26%20MB-brightgreen" alt="Memory">
   <img src="https://img.shields.io/badge/License-MIT-lightgrey" alt="License">
 </p>
 
 <p align="center">
-  Multi-Engine Comparison · In-Place Screenshot Overlay Translation · Zero-Bloat Local OCR · Multi-Monitor Snipping · 13.6 MB Single-File NativeAOT
+  Multi-Engine Comparison · In-Place Screenshot Overlay · 2.5× Enhanced Local OCR & Vision LLM OCR · Multi-Monitor Snipping · 13.8 MB NativeAOT
 </p>
 
 ---
@@ -46,17 +46,21 @@
   <img src="docs/images/screenshot-overlay.png" alt="In-place screenshot translation overlay" width="100%" />
 </p>
 
-### 3. Two-Column Settings (Custom Global Hotkeys · Engines · Auto-Start)
+### 3. Two-Column Settings (Engines · High-Accuracy OCR · Custom Hotkeys · Auto-Start)
 
 <table>
   <tr>
-    <td align="center" width="50%">
+    <td align="center" width="33%">
       <img src="docs/images/settings-engines.png" alt="Translation engines settings" width="100%" />
       <br /><sub>Clean translation provider toggles</sub>
     </td>
-    <td align="center" width="50%">
+    <td align="center" width="33%">
+      <img src="docs/images/settings-ocr.png" alt="High-accuracy Vision OCR settings" width="100%" />
+      <br /><sub>Enhanced Local OCR & Vision LLM OCR</sub>
+    </td>
+    <td align="center" width="33%">
       <img src="docs/images/settings-hotkeys.png" alt="Custom hotkey recorder" width="100%" />
-      <br /><sub>Interactive global hotkey recorder with live conflict status</sub>
+      <br /><sub>Global hotkey recorder & conflict status</sub>
     </td>
   </tr>
 </table>
@@ -69,7 +73,9 @@
 - **Pure C# Native UI**: Powered by [AwAUI](https://awaui.com/) (Shadcn + Tailwind v4 + Lucide) with **zero WebView / Electron overhead**. All `.awaui` templates and JSON DTOs are compile-time source-generated for 100% reflection-free NativeAOT.
 - **Single-File 13.6 MB Binary**: Publishes as a single self-contained `SottoAwA.exe` (~13.6 MB) with zero runtime prerequisites.
 - **Tiny Memory Footprint**: Uses a crisp low-memory software renderer by default (pass `--gpu` for GPU rendering), cold-starts in **~240 ms**, uses **~26–30 MB private RAM**, and proactively trims memory (`UIHost.TrimMemory(true)`) when hidden to the system tray.
-- **Zero-Bloat Offline OCR**: Invokes Windows built-in `Windows.Media.Ocr` on demand and auto-exits after 20s idle — **0 KB binary bloat, 0 MB idle RAM**.
+- **Dual-Mode High-Accuracy OCR**:
+  - **Enhanced Offline Windows OCR (Default)**: Pure-C# ClearType-free luminance grayscale, 2.5× Catmull-Rom bicubic upscaling, 24px adaptive border padding, automatic English dual-pass routing, and post-processing; auto-exits after 20s idle (**0 KB bloat, 0 MB idle RAM**).
+  - **Online Vision LLM OCR (Maximum Accuracy)**: Works with any OpenAI-compatible Vision endpoint (one-click presets for **Zhipu free `GLM-4V-Flash`**, **SiliconFlow `Qwen2.5-VL`**, **OpenAI `GPT-4o-mini`**, or local Ollama), parses normalized bounding boxes for in-place overlay, and automatically falls back to local OCR on network failure.
 
 ### 2. In-Place Screenshot Overlay Translation
 - **Seamless Multi-Monitor Support**: Captures all displays simultaneously via pure Win32 GDI `EnumDisplayMonitors` + `BitBlt` (handles mixed DPI and negative secondary monitor coordinates). Trigger from Monitor A, move freely to Monitor B, snip immediately, and view the floating result right on Monitor B.

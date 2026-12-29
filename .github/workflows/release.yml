@@ -55,7 +55,10 @@ jobs:
           body: |
             ## SottoAwA ${{ env.RELEASE_TAG }} (Windows x64 · NativeAOT)
 
-            - **单文件免安装**：内置全部依赖，无需安装 .NET 运行时，双击即用（约 13.6 MB，私有内存 ~26–30 MB）
+            - **单文件免安装**：内置全部依赖，无需安装 .NET 运行时，双击即用（约 13.8 MB，私有内存 ~26–30 MB）
+            - **双模式高精度 OCR**：
+              - 默认开启本地离线增强（去 ClearType 彩边灰度化 + 2.5× Catmull-Rom 双三次超分放大 + 24px 留白防裁切 + 英文自动双语路由）
+              - 支持「设置 → 文字识别」切换 **在线视觉大模型 OCR**（内置智谱免费 `GLM-4V-Flash`、硅基流动 `Qwen2.5-VL`、OpenAI `GPT-4o-mini` 快捷预设及本地 Ollama，失败自动回退本地 OCR）
             - **核心亮点**：多引擎同屏对比（微软 Edge / 有道词典 / Google / Bilibili AI / OpenAI 兼容）、网易有道风格截图原地译图（多屏适配 + 左右对照 + 原文自由拖选复制）、自定义全局快捷键、免管理员开机静默自启
           files: |
             release/SottoAwA-*.exe

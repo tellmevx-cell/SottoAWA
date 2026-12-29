@@ -319,7 +319,7 @@
         {
             try
             {
-                var lines = await ctrl.OcrEngine.RecognizeAsync(bmp, ct: cts.Token);
+                var lines = await ctrl.RecognizeImageAsync(bmp, cts.Token);
                 var extracted = ImageTranslateEngine.ExtractRegions(bmp, lines);
 
                 if (extracted.Count == 0)

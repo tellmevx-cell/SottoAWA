@@ -12,13 +12,13 @@
   <img src="https://img.shields.io/badge/Framework-AwAUI%200.3-2F7FE8" alt="AwAUI">
   <img src="https://img.shields.io/badge/.NET-11%20NativeAOT-512BD4" alt=".NET NativeAOT">
   <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6" alt="Windows">
-  <img src="https://img.shields.io/badge/Single%20EXE-13.6%20MB-success" alt="Binary Size">
+  <img src="https://img.shields.io/badge/Single%20EXE-13.8%20MB-success" alt="Binary Size">
   <img src="https://img.shields.io/badge/Memory-~26%20MB-brightgreen" alt="Memory">
   <img src="https://img.shields.io/badge/License-MIT-lightgrey" alt="License">
 </p>
 
 <p align="center">
-  多引擎同屏对比 · 网易有道风格截图原地译图 · 零依赖本机离线 OCR · 多屏无缝框选 · 13.6 MB 单文件 NativeAOT
+  多引擎同屏对比 · 网易有道风格截图原地译图 · 2.5× 增强离线 OCR & 视觉大模型识图 · 多屏无缝框选 · 13.8 MB 单文件 NativeAOT
 </p>
 
 ---
@@ -46,17 +46,21 @@
   <img src="docs/images/screenshot-overlay.png" alt="截图原地覆盖翻译与左右对照" width="100%" />
 </p>
 
-### 3. 双栏设置面板（自定义全局快捷键 & 引擎开关 & 开机自启）
+### 3. 双栏设置面板（翻译引擎 · 高精度 OCR · 自定义全局快捷键 & 开机自启）
 
 <table>
   <tr>
-    <td align="center" width="50%">
+    <td align="center" width="33%">
       <img src="docs/images/settings-engines.png" alt="翻译引擎开关" width="100%" />
       <br /><sub>简洁翻译引擎管理</sub>
     </td>
-    <td align="center" width="50%">
+    <td align="center" width="33%">
+      <img src="docs/images/settings-ocr.png" alt="高精度视觉 OCR 设置" width="100%" />
+      <br /><sub>离线增强 OCR & 视觉大模型识图</sub>
+    </td>
+    <td align="center" width="33%">
       <img src="docs/images/settings-hotkeys.png" alt="自定义全局快捷键" width="100%" />
-      <br /><sub>交互式全局快捷键录制与冲突状态检测</sub>
+      <br /><sub>全局快捷键录制与冲突状态检测</sub>
     </td>
   </tr>
 </table>
@@ -69,7 +73,9 @@
 - **纯 C# 原生渲染**：基于 [AwAUI](https://awaui.com/)（Shadcn + Tailwind v4 + Lucide），**零 WebView / Electron 捆绑**，`.awaui` 模板与 JSON 序列化全部在编译期通过 Roslyn 源码生成，实现零反射 NativeAOT。
 - **单文件极小体积**：NativeAOT 发布后仅 **1 个独立 `SottoAwA.exe`（约 13.6 MB）**，免安装 .NET 运行时，拷贝即用。
 - **超低内存占用**：默认启用低内存软件渲染器（支持 `--gpu` 切换 GPU 渲染），冷启动约 **240 ms**，私有内存仅 **~26–30 MB**；隐藏至系统托盘时自动触发 `UIHost.TrimMemory(true)` 主动回收闲置内存。
-- **零体积离线 OCR**：按需调用 Windows 系统内置 `Windows.Media.Ocr`，空闲 20 秒自动退出释放进程，**0 KB 安装包增量、0 MB 静息内存**。
+- **双模式高精度 OCR**：
+  - **Windows 本地增强（默认零依赖）**：内置纯 C# 去 ClearType 彩边灰度化、2.5× Catmull-Rom 双三次超分放大、24px 边缘留白防裁切、英文自动双语路由与误识纠偏；空闲 20 秒自动退出进程，**0 KB 依赖膨胀、0 MB 静息内存**。
+  - **在线视觉大模型 OCR（精度拉满）**：支持任意 OpenAI 兼容视觉接口（内置 **智谱 `GLM-4V-Flash` 免费版**、**硅基流动 `Qwen2.5-VL`**、**OpenAI `GPT-4o-mini`** 一键预设及本地 Ollama），输出归一化坐标框无缝原地覆盖，并支持在线失败自动回退本地 OCR。
 
 ### 2. 网易有道风格 · 截图原地覆盖翻译
 - **原生多屏同步冻结**：使用纯 Win32 GDI `EnumDisplayMonitors` + `BitBlt` 一次捕获全部显示器（支持多屏、负坐标副屏与混合 DPI）；主窗在 A 屏触发，鼠标移到 B 屏即可直接框选，结果窗就地弹出在目标屏幕。
@@ -153,6 +159,7 @@ SottoAwA/
 │   ├── GoogleTranslateProvider.cs    # Google 批量 + gtx 双通道翻译
 │   ├── OpenAiProviders.cs            # Bilibili IndexTranslate & OpenAI 兼容 SSE 流式翻译
 │   ├── ImageTranslateEngine.cs       # OCR 区域合并、色彩采样与批量译图编排
+│   ├── VisionOcrService.cs           # OpenAI 兼容视觉大模型高精度 OCR 与坐标框解析
 │   └── TranslationOrchestrator.cs    # 多引擎并发调度
 └── UI/
     ├── TranslationBubble.awaui       # 主翻译气泡与历史抽屉

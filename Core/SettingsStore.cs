@@ -10,6 +10,7 @@ namespace SottoAwA.Core;
 public sealed class SettingsStore
 {
     private const string OpenAiKeyName = "sottoawa.openai.apikey";
+    private const string VisionKeyName = "sottoawa.vision.apikey";
     private const int MaxHistory = 50;
 
     private readonly string _configDir;
@@ -19,6 +20,7 @@ public sealed class SettingsStore
 
     public AppSettings Settings { get; private set; } = new();
     public string OpenAiApiKey { get; private set; } = string.Empty;
+    public string VisionApiKey { get; private set; } = string.Empty;
     public List<HistoryItem> History { get; private set; } = [];
 
     public SettingsStore(PlatformServices platform)
@@ -66,6 +68,7 @@ public sealed class SettingsStore
         }
 
         OpenAiApiKey = Settings.OpenAiApiKeyFallback;
+        VisionApiKey = Settings.VisionApiKeyFallback;
     }
 
     public async Task LoadSecretsAsync()
@@ -77,37 +80,29 @@ public sealed class SettingsStore
             if (!string.IsNullOrEmpty(key))
                 OpenAiApiKey = key;
         }
-        catch
+        catch { }
+
+        try
         {
-            // Keep fallback
+            var vKey = await _platform.SecureStorage.GetAsync(VisionKeyName);
+            if (!string.IsNullOrEmpty(vKey))
+                VisionApiKey = vKey;
         }
+        catch { }
     }
 
-    public async Task SaveSettingsAsync(AppSettings updated, string? newApiKey = null)
+    public async Task SaveSettingsAsync(AppSettings updated, string? newApiKey = null, string? newVisionApiKey = null)
     {
         Settings = updated;
         if (newApiKey is not null)
         {
             OpenAiApiKey = newApiKey.Trim();
-            if (_platform.SecureStorage.IsSupported)
-            {
-                try
-                {
-                    if (OpenAiApiKey.Length == 0)
-                        await _platform.SecureStorage.RemoveAsync(OpenAiKeyName);
-                    else
-                        await _platform.SecureStorage.SetAsync(OpenAiKeyName, OpenAiApiKey);
-                    Settings.OpenAiApiKeyFallback = string.Empty;
-                }
-                catch
-                {
-                    Settings.OpenAiApiKeyFallback = OpenAiApiKey;
-                }
-            }
-            else
-            {
-                Settings.OpenAiApiKeyFallback = OpenAiApiKey;
-            }
+            Settings.OpenAiApiKeyFallback = await SaveSecretOrFallbackAsync(OpenAiKeyName, OpenAiApiKey);
+        }
+        if (newVisionApiKey is not null)
+        {
+            VisionApiKey = newVisionApiKey.Trim();
+            Settings.VisionApiKeyFallback = await SaveSecretOrFallbackAsync(VisionKeyName, VisionApiKey);
         }
 
         try
@@ -119,6 +114,24 @@ public sealed class SettingsStore
         catch
         {
             // Ignore IO failure
+        }
+    }
+
+    private async Task<string> SaveSecretOrFallbackAsync(string name, string secret)
+    {
+        if (!_platform.SecureStorage.IsSupported)
+            return secret;
+        try
+        {
+            if (secret.Length == 0)
+                await _platform.SecureStorage.RemoveAsync(name);
+            else
+                await _platform.SecureStorage.SetAsync(name, secret);
+            return string.Empty;
+        }
+        catch
+        {
+            return secret;
         }
     }
 

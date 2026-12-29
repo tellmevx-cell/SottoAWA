@@ -20,6 +20,12 @@
                 <text class="text-sm">翻译引擎</text>
             </div>
 
+            <div class="@(ActiveTab == "ocr" ? "nav-item nav-item-active" : "nav-item")"
+                 @onclick="SelectOcrTab">
+                <Svg Document="@BrandIcons.ScanText" Class="w-4 h-4" />
+                <text class="text-sm">文字识别</text>
+            </div>
+
             <div class="@(ActiveTab == "hotkeys" ? "nav-item nav-item-active" : "nav-item")"
                  @onclick="SelectHotKeysTab">
                 <Icon Document="@LucideIcons.Key" Size="15px" />
@@ -212,6 +218,86 @@
                     }
                 </div>
             }
+            else if (ActiveTab == "ocr")
+            {
+                <div class="page-head flex flex-col gap-1">
+                    <text class="page-title text-foreground">文字识别 (OCR)</text>
+                    <text class="text-xs text-muted-foreground">选择截图识别引擎；离线默认已开启 2.5× 超分去彩边，在线视觉模型可将准确率拉满</text>
+                </div>
+
+                <div class="settings-card flex flex-col rounded-xl">
+                    <div class="setting-row flex items-center justify-between gap-4">
+                        <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <text class="row-title text-foreground">识别引擎</text>
+                            <text class="row-desc text-muted-foreground">支持本地离线增强 OCR 或在线视觉大模型</text>
+                        </div>
+                        <Select Value="@OcrEngineMode" ValueChanged="v => OcrEngineMode = v">
+                            <SelectTrigger Class="w-44 justify-between h-8 text-xs bg-background">
+                                <text class="text-xs">@GetOcrModeLabel(OcrEngineMode)</text>
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem Value="windows">Windows 本地增强</SelectItem>
+                                <SelectItem Value="vision">在线视觉模型 (高精度)</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    @if (OcrEngineMode == "windows")
+                    {
+                        <div class="row-divider"></div>
+                        <div class="openai-form flex flex-col gap-1.5">
+                            <text class="text-xs text-foreground">已启用：去 ClearType 彩边灰度化 · 2.5× 双三次放大 · 留白防裁切 · 英文自动双语路由</text>
+                            <text class="text-xs text-muted-foreground">提示：在 Windows「语言设置」补装英语 (en-US) 可进一步提升离线英文识别精度。</text>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="row-divider"></div>
+                        <div class="openai-form flex flex-col gap-2.5">
+                            <div class="flex items-center gap-1.5">
+                                <text class="text-xs text-muted-foreground">快捷预设：</text>
+                                <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Xs" @onclick="PresetZhipu">智谱 GLM-4V (免费)</Button>
+                                <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Xs" @onclick="PresetSiliconFlow">硅基 Qwen2.5-VL</Button>
+                                <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Xs" @onclick="PresetOpenAiVision">GPT-4o-mini</Button>
+                            </div>
+
+                            <div class="flex flex-col gap-1">
+                                <text class="field-label text-muted-foreground">Base URL（OpenAI 兼容接口）</text>
+                                <Input Value="@VisionBaseUrl" ValueChanged="v => VisionBaseUrl = v ?? string.Empty"
+                                       Class="h-8 text-xs" Placeholder="https://open.bigmodel.cn/api/paas/v4" />
+                            </div>
+
+                            <div class="flex flex-col gap-1">
+                                <text class="field-label text-muted-foreground">视觉模型名称</text>
+                                <Input Value="@VisionModel" ValueChanged="v => VisionModel = v ?? string.Empty"
+                                       Class="h-8 text-xs" Placeholder="glm-4v-flash / Qwen/Qwen2.5-VL-72B-Instruct" />
+                            </div>
+
+                            <div class="flex flex-col gap-1">
+                                <text class="field-label text-muted-foreground">API Key（本机 Ollama 可留空，保存至系统凭据管理器）</text>
+                                <Input Value="@VisionApiKey" ValueChanged="v => VisionApiKey = v ?? string.Empty"
+                                       Class="h-8 text-xs" InputType="password" Placeholder="输入视觉模型 API Key" />
+                            </div>
+
+                            <div class="flex items-center justify-between gap-2 pt-0.5">
+                                <div class="flex items-center gap-2">
+                                    <Switch Checked="@OcrFallbackToLocal" CheckedChanged="v => OcrFallbackToLocal = v" />
+                                    <text class="text-xs text-muted-foreground">在线失败时自动回退本地 OCR</text>
+                                </div>
+                                <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm"
+                                        Disabled="@VisionTesting" @onclick="OnTestVisionOcr">
+                                    @(VisionTesting ? "测试中…" : "测试识图")
+                                </Button>
+                            </div>
+
+                            @if (!string.IsNullOrEmpty(VisionTestStatus))
+                            {
+                                <text class="text-xs text-muted-foreground">@VisionTestStatus</text>
+                            }
+                        </div>
+                    }
+                </div>
+            }
             else if (ActiveTab == "hotkeys")
             {
                 <div class="page-head flex items-center justify-between gap-2">
@@ -344,6 +430,13 @@
     [State] string _openAiModel = "gpt-4o-mini";
     [State] string _openAiMode = "translate";
     [State] string _openAiApiKey = string.Empty;
+    [State] string _ocrEngineMode = "windows";
+    [State] string _visionBaseUrl = "https://open.bigmodel.cn/api/paas/v4";
+    [State] string _visionModel = "glm-4v-flash";
+    [State] string _visionApiKey = string.Empty;
+    [State] bool _ocrFallbackToLocal = true;
+    [State] bool _visionTesting = false;
+    [State] string _visionTestStatus = string.Empty;
     [State] string _hotKeyBubble = HotKeyParser.DefaultBubble;
     [State] string _hotKeyScreenshot = HotKeyParser.DefaultScreenshot;
     [State] string _hotKeySelection = HotKeyParser.DefaultSelection;
@@ -372,6 +465,11 @@
         OpenAiModel = s.OpenAiModel;
         OpenAiMode = s.OpenAiMode;
         OpenAiApiKey = store.OpenAiApiKey;
+        OcrEngineMode = s.OcrEngineMode;
+        VisionBaseUrl = s.VisionBaseUrl;
+        VisionModel = s.VisionModel;
+        VisionApiKey = store.VisionApiKey;
+        OcrFallbackToLocal = s.OcrFallbackToLocal;
         HotKeyBubble = s.HotKeyBubble;
         HotKeyScreenshot = s.HotKeyScreenshot;
         HotKeySelection = s.HotKeySelection;
@@ -390,6 +488,12 @@
         _ => "原地覆盖译图",
     };
 
+    private static string GetOcrModeLabel(string mode) => mode switch
+    {
+        "vision" => "在线视觉模型 (高精度)",
+        _ => "Windows 本地增强",
+    };
+
     private string GetHotKeyBoxText(string slot, string value)
     {
         if (RecordingSlot == slot) return "请按下组合键…";
@@ -405,7 +509,11 @@
 
     private void SelectGeneralTab() { RecordingSlot = string.Empty; ActiveTab = "general"; }
     private void SelectEnginesTab() { RecordingSlot = string.Empty; ActiveTab = "engines"; }
+    private void SelectOcrTab() { RecordingSlot = string.Empty; ActiveTab = "ocr"; }
     private void SelectHotKeysTab() { ActiveTab = "hotkeys"; }
+    private void PresetZhipu() { VisionBaseUrl = "https://open.bigmodel.cn/api/paas/v4"; VisionModel = "glm-4v-flash"; VisionTestStatus = "已填入智谱免费视觉模型，请填写智谱 API Key"; }
+    private void PresetSiliconFlow() { VisionBaseUrl = "https://api.siliconflow.cn/v1"; VisionModel = "Qwen/Qwen2.5-VL-72B-Instruct"; VisionTestStatus = "已填入硅基流动 Qwen2.5-VL，请填写 API Key"; }
+    private void PresetOpenAiVision() { VisionBaseUrl = "https://api.openai.com/v1"; VisionModel = "gpt-4o-mini"; VisionTestStatus = "已填入 OpenAI GPT-4o-mini，请填写 API Key"; }
     private void RecordBubble() => StartRecording("bubble");
     private void RecordScreenshot() => StartRecording("screenshot");
     private void RecordSelection() => StartRecording("selection");
@@ -508,6 +616,10 @@
         OpenAiBaseUrl = OpenAiBaseUrl.Trim(),
         OpenAiModel = OpenAiModel.Trim(),
         OpenAiMode = OpenAiMode,
+        OcrEngineMode = OcrEngineMode,
+        VisionBaseUrl = VisionBaseUrl.Trim(),
+        VisionModel = VisionModel.Trim(),
+        OcrFallbackToLocal = OcrFallbackToLocal,
         HotKeyBubble = HotKeyBubble.Trim(),
         HotKeyScreenshot = HotKeyScreenshot.Trim(),
         HotKeySelection = HotKeySelection.Trim(),
@@ -542,12 +654,41 @@
         }
     }
 
+    private async void OnTestVisionOcr()
+    {
+        if (VisionTesting) return;
+        VisionTesting = true;
+        VisionTestStatus = "正在发送测试图验证连接…";
+        string url = VisionBaseUrl.Trim();
+        string model = VisionModel.Trim();
+        string key = VisionApiKey;
+
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            string reply = await Ctrl.VisionOcr.TestConnectionAsync(url, model, key, cts.Token);
+            Ctrl.PostToUi(() =>
+            {
+                VisionTesting = false;
+                VisionTestStatus = "✓ " + reply;
+            });
+        }
+        catch (Exception ex)
+        {
+            Ctrl.PostToUi(() =>
+            {
+                VisionTesting = false;
+                VisionTestStatus = "测试失败：" + ex.Message;
+            });
+        }
+    }
+
     private async void OnSaveClick()
     {
         RecordingSlot = string.Empty;
         var draft = BuildDraft();
         Win32AutoStart.SetEnabled(draft.AutoStart);
-        await Ctrl.Store.SaveSettingsAsync(draft, OpenAiApiKey);
+        await Ctrl.Store.SaveSettingsAsync(draft, OpenAiApiKey, VisionApiKey);
         Ctrl.PostToUi(() =>
         {
             OnSaved?.Invoke();

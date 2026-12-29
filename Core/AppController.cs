@@ -25,6 +25,7 @@ public sealed class AppController : IDisposable
     public SettingsStore Store { get; }
     public TranslationOrchestrator Orchestrator { get; }
     public WindowsOcrEngine OcrEngine { get; } = new();
+    public VisionOcrService VisionOcr { get; } = new();
 
     // Shared reactive bubble state
     public State<string> SourceText { get; } = new(string.Empty);
@@ -580,6 +581,30 @@ public sealed class AppController : IDisposable
         OpenImageOverlayWindow(cropped, globalX, globalY, localLogicalRect.Width, localLogicalRect.Height, monitorWorkArea, dpiScale);
     }
 
+    /// <summary>
+    /// Unified OCR entry point: routes to configured Vision LLM (high-precision) or enhanced local Windows OCR,
+    /// with optional automatic fallback to local OCR if the online endpoint is unavailable.
+    /// </summary>
+    public async Task<IReadOnlyList<OcrLine>> RecognizeImageAsync(Bitmap bitmap, CancellationToken ct = default)
+    {
+        var s = Store.Settings;
+        if (string.Equals(s.OcrEngineMode, "vision", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                return await VisionOcr.RecognizeAsync(bitmap, s.VisionBaseUrl, s.VisionModel, Store.VisionApiKey, ct);
+            }
+            catch (OperationCanceledException) { throw; }
+            catch
+            {
+                if (!s.OcrFallbackToLocal) throw;
+                // Automatically fall back to enhanced local Windows OCR
+            }
+        }
+
+        return await OcrEngine.RecognizeAsync(bitmap, ct: ct);
+    }
+
     private void RunBubbleOcrFlow(Bitmap cropped)
     {
         ShowMainWindow(focus: true);
@@ -590,7 +615,7 @@ public sealed class AppController : IDisposable
         {
             try
             {
-                var lines = await OcrEngine.RecognizeAsync(cropped);
+                var lines = await RecognizeImageAsync(cropped);
                 string text = string.Join("\n", lines.Select(l => l.Text).Where(t => !string.IsNullOrWhiteSpace(t)));
                 PostToUi(() =>
                 {
