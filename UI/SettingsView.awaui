@@ -1,0 +1,720 @@
+<div @ref="_rootRef"
+     class="settings-root flex h-full w-full flex-col bg-background text-foreground"
+     tabindex="0"
+     @onkeydown="OnGlobalKeyDown">
+    <!-- Main Two-Column Body: Left Navigation Rail + Right Detail Pane -->
+    <div class="flex min-h-0 flex-1">
+        <!-- Left Sidebar Rail (Sotto-inspired calm navigation) -->
+        <div class="nav-rail flex flex-col gap-1">
+            <div class="nav-group-title"><text class="text-xs font-medium text-muted-foreground">偏好设置</text></div>
+
+            <div class="@(ActiveTab == "general" ? "nav-item nav-item-active" : "nav-item")"
+                 @onclick="SelectGeneralTab">
+                <Icon Document="@LucideIcons.Sliders" Size="15px" />
+                <text class="text-sm">通用与外观</text>
+            </div>
+
+            <div class="@(ActiveTab == "engines" ? "nav-item nav-item-active" : "nav-item")"
+                 @onclick="SelectEnginesTab">
+                <Icon Document="@LucideIcons.Sparkles" Size="15px" />
+                <text class="text-sm">翻译引擎</text>
+            </div>
+
+            <div class="@(ActiveTab == "hotkeys" ? "nav-item nav-item-active" : "nav-item")"
+                 @onclick="SelectHotKeysTab">
+                <Icon Document="@LucideIcons.Key" Size="15px" />
+                <text class="text-sm">全局快捷键</text>
+            </div>
+        </div>
+
+        <!-- Right Detail Content -->
+        <div class="detail-pane flex min-h-0 flex-1 flex-col overflow-y-auto">
+            @if (ActiveTab == "general")
+            {
+                <div class="page-head flex flex-col gap-1">
+                    <text class="page-title text-foreground">通用与外观</text>
+                    <text class="text-xs text-muted-foreground">调整界面外观、默认翻译方向与截图呈现体验</text>
+                </div>
+
+                <div class="settings-card flex flex-col rounded-xl">
+                    <div class="setting-row flex items-center justify-between gap-4">
+                        <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <text class="row-title text-foreground">界面主题</text>
+                            <text class="row-desc text-muted-foreground">默认跟随 Windows 深浅色设置自动切换</text>
+                        </div>
+                        <Select Value="@ThemeMode" ValueChanged="v => ThemeMode = v">
+                            <SelectTrigger Class="w-40 justify-between h-8 text-xs bg-background">
+                                <text class="text-xs">@GetThemeLabel(ThemeMode)</text>
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem Value="system">跟随系统</SelectItem>
+                                <SelectItem Value="light">浅色模式</SelectItem>
+                                <SelectItem Value="dark">深色模式</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <div class="row-divider"></div>
+
+                    <div class="setting-row flex items-center justify-between gap-4">
+                        <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <text class="row-title text-foreground">默认目标语言</text>
+                            <text class="row-desc text-muted-foreground">原文与目标一致时自动互译为英语或中文</text>
+                        </div>
+                        <Select Value="@DefaultTarget" ValueChanged="v => DefaultTarget = v">
+                            <SelectTrigger Class="w-40 justify-between h-8 text-xs bg-background">
+                                <text class="text-xs">@Languages.GetName(DefaultTarget)</text>
+                            </SelectTrigger>
+                            <SelectContent>
+                                @foreach (var lang in Languages.TargetList)
+                                {
+                                    @if (lang.Code != "auto")
+                                    {
+                                        <SelectItem @key="lang.Code" Value="@lang.Code">@lang.Name</SelectItem>
+                                    }
+                                }
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <div class="row-divider"></div>
+
+                    <div class="setting-row flex items-center justify-between gap-4">
+                        <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <text class="row-title text-foreground">截图翻译方式</text>
+                            <text class="row-desc text-muted-foreground">原地覆盖译图（支持对照与原文复制）或主气泡对比</text>
+                        </div>
+                        <Select Value="@ScreenshotMode" ValueChanged="v => ScreenshotMode = v">
+                            <SelectTrigger Class="w-40 justify-between h-8 text-xs bg-background">
+                                <text class="text-xs">@GetScreenshotModeLabel(ScreenshotMode)</text>
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem Value="overlay">原地覆盖译图</SelectItem>
+                                <SelectItem Value="bubble">主气泡多引擎对比</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <div class="row-divider"></div>
+
+                    <div class="setting-row flex items-center justify-between gap-4">
+                        <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <text class="row-title text-foreground">自动复制首条译文</text>
+                            <text class="row-desc text-muted-foreground">主气泡翻译完成后自动将最快返回的结果写入剪贴板</text>
+                        </div>
+                        <Switch Checked="@AutoCopy" CheckedChanged="v => AutoCopy = v" />
+                    </div>
+
+                    <div class="row-divider"></div>
+
+                    <div class="setting-row flex items-center justify-between gap-4">
+                        <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <text class="row-title text-foreground">开机自动启动</text>
+                            <text class="row-desc text-muted-foreground">登录 Windows 时静默启动并常驻托盘，无需管理员权限</text>
+                        </div>
+                        <Switch Checked="@AutoStart" CheckedChanged="v => AutoStart = v" />
+                    </div>
+                </div>
+            }
+            else if (ActiveTab == "engines")
+            {
+                <div class="page-head flex flex-col gap-1">
+                    <text class="page-title text-foreground">翻译引擎</text>
+                    <text class="text-xs text-muted-foreground">按需启用内置免密钥服务，或接入自定义 OpenAI 兼容大模型</text>
+                </div>
+
+                <div class="settings-card flex flex-col rounded-xl">
+                    <div class="engine-row flex items-center justify-between gap-4">
+                        <div class="flex items-center gap-2">
+                            <text class="row-title text-foreground">微软翻译 (Edge)</text>
+                            <Badge Variant="BadgeVariant.Outline">推荐</Badge>
+                        </div>
+                        <Switch Checked="@EnableMicrosoft" CheckedChanged="v => EnableMicrosoft = v" />
+                    </div>
+
+                    <div class="row-divider"></div>
+
+                    <div class="engine-row flex items-center justify-between gap-4">
+                        <div class="flex items-center gap-2">
+                            <text class="row-title text-foreground">有道翻译与词典</text>
+                        </div>
+                        <Switch Checked="@EnableYoudao" CheckedChanged="v => EnableYoudao = v" />
+                    </div>
+
+                    <div class="row-divider"></div>
+
+                    <div class="engine-row flex items-center justify-between gap-4">
+                        <div class="flex items-center gap-2">
+                            <text class="row-title text-foreground">Google 翻译</text>
+                        </div>
+                        <Switch Checked="@EnableGoogle" CheckedChanged="v => EnableGoogle = v" />
+                    </div>
+
+                    <div class="row-divider"></div>
+
+                    <div class="engine-row flex items-center justify-between gap-4">
+                        <div class="flex items-center gap-2">
+                            <text class="row-title text-foreground">Bilibili IndexTranslate</text>
+                            <Badge Variant="BadgeVariant.Outline">大模型</Badge>
+                        </div>
+                        <Switch Checked="@EnableBilibili" CheckedChanged="v => EnableBilibili = v" />
+                    </div>
+                </div>
+
+                <div class="settings-card mt-3 flex flex-col rounded-xl">
+                    <div class="engine-row flex items-center justify-between gap-4">
+                        <text class="row-title text-foreground">OpenAI 兼容接口</text>
+                        <Switch Checked="@EnableOpenAi" CheckedChanged="v => EnableOpenAi = v" />
+                    </div>
+
+                    @if (EnableOpenAi)
+                    {
+                        <div class="row-divider"></div>
+                        <div class="openai-form flex flex-col gap-3">
+                            <div class="flex flex-col gap-1">
+                                <text class="field-label text-muted-foreground">Base URL</text>
+                                <Input Value="@OpenAiBaseUrl" ValueChanged="v => OpenAiBaseUrl = v ?? string.Empty"
+                                       Class="h-8 text-xs" Placeholder="https://api.openai.com/v1" />
+                            </div>
+                            <div class="flex items-center gap-2.5">
+                                <div class="flex flex-1 flex-col gap-1">
+                                    <text class="field-label text-muted-foreground">模型名称</text>
+                                    <Input Value="@OpenAiModel" ValueChanged="v => OpenAiModel = v ?? string.Empty"
+                                           Class="h-8 text-xs" Placeholder="gpt-4o-mini / deepseek-chat" />
+                                </div>
+                                <div class="flex w-32 flex-col gap-1">
+                                    <text class="field-label text-muted-foreground">处理模式</text>
+                                    <Select Value="@OpenAiMode" ValueChanged="v => OpenAiMode = v">
+                                        <SelectTrigger Class="h-8 text-xs">
+                                            <SelectValue Placeholder="模式" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem Value="translate">翻译</SelectItem>
+                                            <SelectItem Value="polish">润色</SelectItem>
+                                            <SelectItem Value="summarize">总结</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            </div>
+                            <div class="flex flex-col gap-1">
+                                <text class="field-label text-muted-foreground">API Key（本机 Ollama 可留空，保存至系统凭据管理器）</text>
+                                <Input Value="@OpenAiApiKey" ValueChanged="v => OpenAiApiKey = v ?? string.Empty"
+                                       Class="h-8 text-xs" InputType="password" Placeholder="sk-…" />
+                            </div>
+                            <div class="flex items-center justify-between gap-2 pt-0.5">
+                                <text class="text-xs text-muted-foreground">@TestStatus</text>
+                                <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm"
+                                        Disabled="@Testing" @onclick="OnTestOpenAi">
+                                    @(Testing ? "测试中…" : "测试连接")
+                                </Button>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+            else if (ActiveTab == "hotkeys")
+            {
+                <div class="page-head flex items-center justify-between gap-2">
+                    <div class="flex flex-col gap-1">
+                        <text class="page-title text-foreground">全局快捷键</text>
+                        <text class="text-xs text-muted-foreground">点击右侧按键框后直接按下新组合键，按 Esc 取消录制，保存后立即生效</text>
+                    </div>
+                    <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Xs" @onclick="OnResetHotKeys">
+                        恢复默认
+                    </Button>
+                </div>
+
+                <div class="settings-card flex flex-col rounded-xl">
+                    <!-- 1. Translation Bubble -->
+                    <div class="setting-row flex items-center justify-between gap-3">
+                        <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <div class="flex items-center gap-2">
+                                <text class="row-title text-foreground">打开 / 隐藏翻译气泡</text>
+                                <text class="@GetStatusClass(Ctrl.BubbleHotKeyStatus.Value)">@Ctrl.BubbleHotKeyStatus.Value</text>
+                            </div>
+                            <text class="row-desc text-muted-foreground">随时呼出主气泡输入或粘贴文本翻译</text>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <div class="@(RecordingSlot == "bubble" ? "hotkey-box hotkey-box-recording" : "hotkey-box")"
+                                 @onclick="RecordBubble">
+                                <text class="text-xs font-medium">@GetHotKeyBoxText("bubble", HotKeyBubble)</text>
+                            </div>
+                            <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="clear-hk-btn"
+                                    Disabled="@string.IsNullOrEmpty(HotKeyBubble)"
+                                    aria-label="清除快捷键" @onclick="ClearBubble">
+                                <Icon Document="@LucideIcons.X" Size="13px" />
+                            </Button>
+                        </div>
+                    </div>
+
+                    <div class="row-divider"></div>
+
+                    <!-- 2. Screenshot Translate -->
+                    <div class="setting-row flex items-center justify-between gap-3">
+                        <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <div class="flex items-center gap-2">
+                                <text class="row-title text-foreground">截图翻译</text>
+                                <text class="@GetStatusClass(Ctrl.ScreenshotHotKeyStatus.Value)">@Ctrl.ScreenshotHotKeyStatus.Value</text>
+                            </div>
+                            <text class="row-desc text-muted-foreground">框选屏幕任意区域，原地覆盖译图或左右对照</text>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <div class="@(RecordingSlot == "screenshot" ? "hotkey-box hotkey-box-recording" : "hotkey-box")"
+                                 @onclick="RecordScreenshot">
+                                <text class="text-xs font-medium">@GetHotKeyBoxText("screenshot", HotKeyScreenshot)</text>
+                            </div>
+                            <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="clear-hk-btn"
+                                    Disabled="@string.IsNullOrEmpty(HotKeyScreenshot)"
+                                    aria-label="清除快捷键" @onclick="ClearScreenshot">
+                                <Icon Document="@LucideIcons.X" Size="13px" />
+                            </Button>
+                        </div>
+                    </div>
+
+                    <div class="row-divider"></div>
+
+                    <!-- 3. Selection Translate -->
+                    <div class="setting-row flex items-center justify-between gap-3">
+                        <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <div class="flex items-center gap-2">
+                                <text class="row-title text-foreground">划词翻译</text>
+                                <text class="@GetStatusClass(Ctrl.SelectionHotKeyStatus.Value)">@Ctrl.SelectionHotKeyStatus.Value</text>
+                            </div>
+                            <text class="row-desc text-muted-foreground">读取当前选中文本并弹出翻译气泡（自动保护剪贴板）</text>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <div class="@(RecordingSlot == "selection" ? "hotkey-box hotkey-box-recording" : "hotkey-box")"
+                                 @onclick="RecordSelection">
+                                <text class="text-xs font-medium">@GetHotKeyBoxText("selection", HotKeySelection)</text>
+                            </div>
+                            <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="clear-hk-btn"
+                                    Disabled="@string.IsNullOrEmpty(HotKeySelection)"
+                                    aria-label="清除快捷键" @onclick="ClearSelection">
+                                <Icon Document="@LucideIcons.X" Size="13px" />
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+
+                @if (!string.IsNullOrEmpty(HotKeyHint))
+                {
+                    <div class="hint-banner mt-3 rounded-lg px-3 py-2">
+                        <text class="text-xs text-muted-foreground">@HotKeyHint</text>
+                    </div>
+                }
+                else
+                {
+                    <div class="hint-banner mt-3 rounded-lg px-3 py-2">
+                        <text class="text-xs text-muted-foreground">支持 Ctrl / Alt / Shift / Win + 字母、数字或 F1–F12。若提示「被其他软件占用」，可改设为 Alt+Q / Alt+Shift+S 等组合。</text>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+
+    <!-- Bottom Fixed Action Footer -->
+    <div class="footer-bar flex items-center justify-between px-5 py-3">
+        <text class="text-xs text-muted-foreground">@FooterHint</text>
+        <div class="flex items-center gap-2">
+            <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" @onclick="OnCancelClick">取消</Button>
+            <Button Variant="ButtonVariant.Default" Size="ButtonSize.Sm" @onclick="OnSaveClick">保存设置</Button>
+        </div>
+    </div>
+</div>
+
+@code {
+    public Action? OnSaved { get; set; }
+    public Action? OnRequestClose { get; set; }
+
+    private readonly Ref<Element> _rootRef = new();
+    private AppController Ctrl => AppController.Instance;
+
+    [State] string _activeTab = "general";
+    [State] string _themeMode = "system";
+    [State] string _defaultTarget = "zh-HANS";
+    [State] string _screenshotMode = "overlay";
+    [State] bool _autoCopy = false;
+    [State] bool _autoStart = false;
+    [State] bool _enableMicrosoft = true;
+    [State] bool _enableYoudao = true;
+    [State] bool _enableBilibili = true;
+    [State] bool _enableGoogle = true;
+    [State] bool _enableOpenAi = false;
+    [State] string _openAiBaseUrl = "https://api.openai.com/v1";
+    [State] string _openAiModel = "gpt-4o-mini";
+    [State] string _openAiMode = "translate";
+    [State] string _openAiApiKey = string.Empty;
+    [State] string _hotKeyBubble = HotKeyParser.DefaultBubble;
+    [State] string _hotKeyScreenshot = HotKeyParser.DefaultScreenshot;
+    [State] string _hotKeySelection = HotKeyParser.DefaultSelection;
+    [State] string _recordingSlot = string.Empty;
+    [State] string _hotKeyHint = string.Empty;
+    [State] bool _testing = false;
+    [State] string _testStatus = string.Empty;
+    [State] string _footerHint = "更改后点击「保存设置」立即生效";
+
+    protected override void OnMount()
+    {
+        base.OnMount();
+        var store = Ctrl.Store;
+        var s = store.Settings;
+        ThemeMode = s.ThemeMode;
+        DefaultTarget = s.DefaultTargetLang;
+        ScreenshotMode = s.ScreenshotMode;
+        AutoCopy = s.AutoCopyFirstResult;
+        AutoStart = Win32AutoStart.IsEnabled();
+        EnableMicrosoft = s.EnableMicrosoft;
+        EnableYoudao = s.EnableYoudao;
+        EnableBilibili = s.EnableBilibili;
+        EnableGoogle = s.EnableGoogle;
+        EnableOpenAi = s.EnableOpenAi;
+        OpenAiBaseUrl = s.OpenAiBaseUrl;
+        OpenAiModel = s.OpenAiModel;
+        OpenAiMode = s.OpenAiMode;
+        OpenAiApiKey = store.OpenAiApiKey;
+        HotKeyBubble = s.HotKeyBubble;
+        HotKeyScreenshot = s.HotKeyScreenshot;
+        HotKeySelection = s.HotKeySelection;
+    }
+
+    private static string GetThemeLabel(string mode) => mode switch
+    {
+        "light" => "浅色模式",
+        "dark" => "深色模式",
+        _ => "跟随系统",
+    };
+
+    private static string GetScreenshotModeLabel(string mode) => mode switch
+    {
+        "bubble" => "主气泡多引擎对比",
+        _ => "原地覆盖译图",
+    };
+
+    private string GetHotKeyBoxText(string slot, string value)
+    {
+        if (RecordingSlot == slot) return "请按下组合键…";
+        return string.IsNullOrWhiteSpace(value) ? "点击设置" : value;
+    }
+
+    private static string GetStatusClass(string status) => status switch
+    {
+        "已生效" => "hk-status hk-status-ok",
+        "未绑定" => "hk-status hk-status-muted",
+        _ => "hk-status hk-status-warn",
+    };
+
+    private void SelectGeneralTab() { RecordingSlot = string.Empty; ActiveTab = "general"; }
+    private void SelectEnginesTab() { RecordingSlot = string.Empty; ActiveTab = "engines"; }
+    private void SelectHotKeysTab() { ActiveTab = "hotkeys"; }
+    private void RecordBubble() => StartRecording("bubble");
+    private void RecordScreenshot() => StartRecording("screenshot");
+    private void RecordSelection() => StartRecording("selection");
+    private void ClearBubble() => ClearHotKey("bubble");
+    private void ClearScreenshot() => ClearHotKey("screenshot");
+    private void ClearSelection() => ClearHotKey("selection");
+
+    private void StartRecording(string slot)
+    {
+        RecordingSlot = RecordingSlot == slot ? string.Empty : slot;
+        HotKeyHint = RecordingSlot.Length > 0
+            ? "正在录制：请直接按下包含 Ctrl / Alt / Shift 的组合键（或 F1–F12），按 Esc 取消，按 Backspace 清除"
+            : string.Empty;
+        if (RecordingSlot.Length > 0)
+            _rootRef.Current?.Focus();
+    }
+
+    private void ClearHotKey(string slot)
+    {
+        if (RecordingSlot == slot) RecordingSlot = string.Empty;
+        AssignSlot(slot, string.Empty);
+        HotKeyHint = "已清除该快捷键，点击「保存设置」生效";
+    }
+
+    private void OnResetHotKeys()
+    {
+        RecordingSlot = string.Empty;
+        HotKeyBubble = HotKeyParser.DefaultBubble;
+        HotKeyScreenshot = HotKeyParser.DefaultScreenshot;
+        HotKeySelection = HotKeyParser.DefaultSelection;
+        HotKeyHint = "已恢复默认快捷键，点击「保存设置」生效";
+    }
+
+    private void AssignSlot(string slot, string formatted)
+    {
+        switch (slot)
+        {
+            case "bubble": HotKeyBubble = formatted; break;
+            case "screenshot": HotKeyScreenshot = formatted; break;
+            case "selection": HotKeySelection = formatted; break;
+        }
+    }
+
+    private void OnGlobalKeyDown(KeyEvent e)
+    {
+        if (string.IsNullOrEmpty(RecordingSlot)) return;
+
+        if (e.PhysicalKey == PhysicalKey.Escape)
+        {
+            e.PreventDefault();
+            RecordingSlot = string.Empty;
+            HotKeyHint = "已取消录制";
+            return;
+        }
+
+        if (e.PhysicalKey == PhysicalKey.Backspace && e.Modifiers == KeyModifiers.None)
+        {
+            e.PreventDefault();
+            ClearHotKey(RecordingSlot);
+            return;
+        }
+
+        if (HotKeyParser.IsModifierOnly(e.PhysicalKey))
+            return;
+
+        e.PreventDefault();
+        if (!HotKeyParser.TryFormatFromKeyEvent(e.PhysicalKey, e.Modifiers, out var formatted))
+        {
+            HotKeyHint = "请至少搭配一个修饰键（Ctrl / Alt / Shift），或使用 F1–F12 功能键";
+            return;
+        }
+
+        // Prevent duplicate bindings across the 3 actions
+        string slot = RecordingSlot;
+        if ((slot != "bubble" && string.Equals(HotKeyBubble, formatted, StringComparison.OrdinalIgnoreCase)) ||
+            (slot != "screenshot" && string.Equals(HotKeyScreenshot, formatted, StringComparison.OrdinalIgnoreCase)) ||
+            (slot != "selection" && string.Equals(HotKeySelection, formatted, StringComparison.OrdinalIgnoreCase)))
+        {
+            HotKeyHint = $"快捷键 {formatted} 已分配给其他功能，请换一个组合";
+            return;
+        }
+
+        AssignSlot(slot, formatted);
+        RecordingSlot = string.Empty;
+        HotKeyHint = $"已录入 {formatted}，点击右下角「保存设置」立即生效";
+    }
+
+    private AppSettings BuildDraft() => new()
+    {
+        ThemeMode = ThemeMode,
+        DefaultTargetLang = DefaultTarget,
+        ScreenshotMode = ScreenshotMode,
+        AutoCopyFirstResult = AutoCopy,
+        AutoStart = AutoStart,
+        EnableMicrosoft = EnableMicrosoft,
+        EnableYoudao = EnableYoudao,
+        EnableBilibili = EnableBilibili,
+        EnableGoogle = EnableGoogle,
+        EnableOpenAi = EnableOpenAi,
+        OpenAiBaseUrl = OpenAiBaseUrl.Trim(),
+        OpenAiModel = OpenAiModel.Trim(),
+        OpenAiMode = OpenAiMode,
+        HotKeyBubble = HotKeyBubble.Trim(),
+        HotKeyScreenshot = HotKeyScreenshot.Trim(),
+        HotKeySelection = HotKeySelection.Trim(),
+        ReadingFontSize = Ctrl.Store.Settings.ReadingFontSize,
+    };
+
+    private async void OnTestOpenAi()
+    {
+        if (Testing) return;
+        Testing = true;
+        TestStatus = "正在发送测试请求…";
+        var draft = BuildDraft();
+        var key = OpenAiApiKey;
+
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+            string reply = await Ctrl.Orchestrator.TestOpenAiAsync(draft, key, cts.Token);
+            Ctrl.PostToUi(() =>
+            {
+                Testing = false;
+                TestStatus = "连接成功：" + (reply.Length > 24 ? reply[..24] + "…" : reply);
+            });
+        }
+        catch (Exception ex)
+        {
+            Ctrl.PostToUi(() =>
+            {
+                Testing = false;
+                TestStatus = "测试失败：" + ex.Message;
+            });
+        }
+    }
+
+    private async void OnSaveClick()
+    {
+        RecordingSlot = string.Empty;
+        var draft = BuildDraft();
+        Win32AutoStart.SetEnabled(draft.AutoStart);
+        await Ctrl.Store.SaveSettingsAsync(draft, OpenAiApiKey);
+        Ctrl.PostToUi(() =>
+        {
+            OnSaved?.Invoke();
+            OnRequestClose?.Invoke();
+        });
+    }
+
+    private void OnCancelClick() => OnRequestClose?.Invoke();
+}
+
+<style>
+    .settings-root {
+        outline: none;
+    }
+
+    .nav-rail {
+        width: 164px;
+        padding: 16px 10px;
+        background-color: var(--muted);
+        border-right: 1px solid var(--border);
+        user-select: none;
+    }
+
+    .nav-group-title {
+        padding: 4px 10px 6px 10px;
+    }
+
+    .nav-item {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        height: 34px;
+        padding: 0 10px;
+        border-radius: 7px;
+        color: var(--muted-foreground);
+        cursor: pointer;
+    }
+
+    .nav-item:hover {
+        color: var(--foreground);
+        background-color: rgba(128, 128, 128, 0.10);
+    }
+
+    .nav-item-active {
+        color: #2f7fe8;
+        font-weight: 500;
+        background-color: rgba(47, 127, 232, 0.13);
+    }
+
+    .detail-pane {
+        padding: 20px 24px 20px 24px;
+    }
+
+    .page-head {
+        margin-bottom: 14px;
+    }
+
+    .page-title {
+        font-size: 17px;
+        font-weight: 600;
+    }
+
+    .settings-card {
+        background-color: var(--muted);
+        border: 1px solid var(--border);
+        overflow: hidden;
+    }
+
+    .setting-row {
+        padding: 12px 16px;
+        min-height: 58px;
+    }
+
+    .engine-row {
+        padding: 10px 16px;
+        min-height: 46px;
+    }
+
+    .row-title {
+        font-size: 13px;
+        font-weight: 500;
+    }
+
+    .row-desc {
+        font-size: 12px;
+        line-height: 1.4;
+    }
+
+    .row-divider {
+        height: 1px;
+        background-color: var(--border);
+        margin: 0 16px;
+    }
+
+    .control-select {
+        width: 168px;
+        background-color: var(--background);
+    }
+
+    .openai-form {
+        padding: 12px 16px 14px 16px;
+    }
+
+    .field-label {
+        font-size: 12px;
+    }
+
+    .hotkey-box {
+        min-width: 136px;
+        height: 30px;
+        padding: 0 12px;
+        border-radius: 7px;
+        border: 1px solid var(--border);
+        background-color: var(--background);
+        color: var(--foreground);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        user-select: none;
+    }
+
+    .hotkey-box:hover {
+        border-color: #2f7fe8;
+    }
+
+    .hotkey-box-recording {
+        border-color: #2f7fe8;
+        background-color: rgba(47, 127, 232, 0.14);
+        color: #2f7fe8;
+    }
+
+    .clear-hk-btn {
+        width: 24px;
+        height: 24px;
+        color: var(--muted-foreground);
+    }
+
+    .hk-status {
+        font-size: 11px;
+        padding: 1px 6px;
+        border-radius: 4px;
+    }
+
+    .hk-status-ok {
+        color: #16a34a;
+        background-color: rgba(22, 163, 74, 0.12);
+    }
+
+    .hk-status-warn {
+        color: #d97706;
+        background-color: rgba(217, 119, 6, 0.14);
+    }
+
+    .hk-status-muted {
+        color: var(--muted-foreground);
+        background-color: var(--background);
+    }
+
+    .hint-banner {
+        background-color: var(--muted);
+        border: 1px solid var(--border);
+    }
+
+    .footer-bar {
+        padding: 12px 20px;
+        border-top: 1px solid var(--border);
+        background-color: var(--background);
+    }
+</style>

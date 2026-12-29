@@ -1,0 +1,232 @@
+<div class="snip-root relative h-full w-full"
+     tabindex="0"
+     @onkeydown="OnKeyDown"
+     @onpointerenter="OnPointerEnterRoot">
+    <DrawingSurface @ref="_surfaceRef"
+                    Class="snip-canvas"
+                    Draw="@PaintOverlay"
+                    @onpointerdown="OnPointerDown"
+                    @onpointermove="OnPointerMove"
+                    @onpointerup="OnPointerUp" />
+
+    @if (!IsDragging && ShowHint)
+    {
+        <div class="snip-hint-wrap">
+            <div class="snip-hint-pill flex items-center gap-2">
+                <Svg Document="@BrandIcons.CropSnip" Class="w-3.5 h-3.5" />
+                <text class="text-xs text-white">拖动框选任意屏幕区域 · 右键或 Esc 取消</text>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    public CapturedMonitor? Monitor { get; set; }
+    public bool ShowHint { get; set; } = true;
+    public Action<CapturedMonitor, SottoAwA.Core.PixelRect, Rect>? OnCompleted { get; set; }
+    public Action? OnDragStarted { get; set; }
+    public Action? OnCancelled { get; set; }
+
+    [State] bool _isDragging = false;
+
+    private readonly Ref<Element> _surfaceRef = new();
+    private Point _startPt;
+    private Point _currentPt;
+    private bool _draggingRaw;
+    private long _capturedPointerId = -1;
+
+    private static readonly Color VeilColor = Color.FromRgba(8, 12, 20, 118);
+    private static readonly Color AccentBlue = Color.FromRgb(40, 152, 255);
+    private static readonly Color SubtleFill = Color.FromRgba(40, 152, 255, 22);
+    private static readonly Stroke BorderStroke = new(1.5f);
+
+    protected override void OnMount()
+    {
+        base.OnMount();
+        _surfaceRef.Current?.Focus();
+    }
+
+    private void OnPointerEnterRoot(PointerEvent e)
+    {
+        // When moving the cursor from Monitor A to Monitor B, automatically activate/focus
+        // Monitor B's overlay so dragging and Esc work immediately with zero extra click.
+        if (!_draggingRaw)
+        {
+            HostWindow?.Activate();
+            _surfaceRef.Current?.Focus();
+        }
+    }
+
+    private void PaintOverlay(DrawingSurfacePaintContext ctx)
+    {
+        var dc = ctx.DrawingContext;
+        var box = ctx.ContentBox;
+        float w = (float)box.Width;
+        float h = (float)box.Height;
+
+        if (Monitor is not null && !Monitor.Bitmap.IsDisposed)
+        {
+            dc.DrawImage(Monitor.Bitmap, new Rect(0, 0, w, h), ImageSampling.Linear, 1f);
+        }
+
+        if (!_draggingRaw)
+        {
+            dc.FillRect(new Rect(0, 0, w, h), VeilColor);
+            return;
+        }
+
+        float x1 = (float)Math.Clamp(Math.Min(_startPt.X, _currentPt.X), 0, w);
+        float y1 = (float)Math.Clamp(Math.Min(_startPt.Y, _currentPt.Y), 0, h);
+        float x2 = (float)Math.Clamp(Math.Max(_startPt.X, _currentPt.X), 0, w);
+        float y2 = (float)Math.Clamp(Math.Max(_startPt.Y, _currentPt.Y), 0, h);
+        float sw = Math.Max(0, x2 - x1);
+        float sh = Math.Max(0, y2 - y1);
+
+        // Draw 4 surrounding dark veil strips so the selected cutout stays 100% sharp & bright
+        if (y1 > 0) dc.FillRect(new Rect(0, 0, w, y1), VeilColor);
+        if (y2 < h) dc.FillRect(new Rect(0, y2, w, h - y2), VeilColor);
+        if (x1 > 0 && sh > 0) dc.FillRect(new Rect(0, y1, x1, sh), VeilColor);
+        if (x2 < w && sh > 0) dc.FillRect(new Rect(x2, y1, w - x2, sh), VeilColor);
+
+        if (sw >= 2 && sh >= 2)
+        {
+            var selRect = new Rect(x1, y1, sw, sh);
+            dc.FillRect(selRect, SubtleFill);
+            dc.StrokeRect(selRect, AccentBlue, BorderStroke);
+
+            const float r = 3.5f;
+            dc.FillCircle(new Point(x1, y1), r, Color.White);
+            dc.FillCircle(new Point(x2, y1), r, Color.White);
+            dc.FillCircle(new Point(x1, y2), r, Color.White);
+            dc.FillCircle(new Point(x2, y2), r, Color.White);
+        }
+    }
+
+    private void OnPointerDown(PointerEvent e)
+    {
+        if (e.Button == PointerButtons.Right)
+        {
+            Cancel();
+            return;
+        }
+        if (e.Button != PointerButtons.Left) return;
+
+        _startPt = e.Position;
+        _currentPt = e.Position;
+        _draggingRaw = true;
+        _capturedPointerId = e.PointerId;
+        _surfaceRef.Current?.SetPointerCapture(e.PointerId);
+        IsDragging = true;
+        OnDragStarted?.Invoke();
+        InvalidateCanvas();
+    }
+
+    private void OnPointerMove(PointerEvent e)
+    {
+        if (!_draggingRaw) return;
+        _currentPt = e.Position;
+        // Zero-rebuild 120fps canvas repaint (no State<T> write!)
+        InvalidateCanvas();
+    }
+
+    private void OnPointerUp(PointerEvent e)
+    {
+        if (!_draggingRaw) return;
+        _draggingRaw = false;
+        if (_capturedPointerId >= 0)
+        {
+            _surfaceRef.Current?.ReleasePointerCapture(_capturedPointerId);
+            _capturedPointerId = -1;
+        }
+
+        if (Monitor is null)
+        {
+            Cancel();
+            return;
+        }
+
+        _currentPt = e.Position;
+
+        double surfW = _surfaceRef.Current?.BoundingRect.Width ?? Monitor.WindowBounds.Width;
+        double surfH = _surfaceRef.Current?.BoundingRect.Height ?? Monitor.WindowBounds.Height;
+        if (surfW <= 1) surfW = Monitor.WindowBounds.Width;
+        if (surfH <= 1) surfH = Monitor.WindowBounds.Height;
+
+        double lx1 = Math.Clamp(Math.Min(_startPt.X, _currentPt.X), 0, surfW);
+        double ly1 = Math.Clamp(Math.Min(_startPt.Y, _currentPt.Y), 0, surfH);
+        double lx2 = Math.Clamp(Math.Max(_startPt.X, _currentPt.X), 0, surfW);
+        double ly2 = Math.Clamp(Math.Max(_startPt.Y, _currentPt.Y), 0, surfH);
+        double lw = lx2 - lx1;
+        double lh = ly2 - ly1;
+
+        if (lw < 10 || lh < 10)
+        {
+            Cancel();
+            return;
+        }
+
+        // Map surface-local logical coordinates directly to exact physical bitmap pixels
+        double scaleX = Monitor.Bitmap.Width / surfW;
+        double scaleY = Monitor.Bitmap.Height / surfH;
+
+        var phys = new SottoAwA.Core.PixelRect(
+            (int)Math.Round(lx1 * scaleX),
+            (int)Math.Round(ly1 * scaleY),
+            (int)Math.Round(lw * scaleX),
+            (int)Math.Round(lh * scaleY));
+
+        var localLogicalRect = new Rect((float)lx1, (float)ly1, (float)lw, (float)lh);
+        OnCompleted?.Invoke(Monitor, phys, localLogicalRect);
+    }
+
+    private void OnKeyDown(KeyEvent e)
+    {
+        if (e.PhysicalKey == PhysicalKey.Escape)
+            Cancel();
+    }
+
+    private void Cancel()
+    {
+        _draggingRaw = false;
+        OnCancelled?.Invoke();
+    }
+
+    private void InvalidateCanvas()
+    {
+        if (_surfaceRef.Current is DrawingSurfaceElement dse)
+            dse.InvalidatePaint();
+    }
+}
+
+<style>
+    .snip-root {
+        cursor: crosshair;
+        user-select: none;
+        overflow: hidden;
+        outline: none;
+    }
+
+    .snip-canvas {
+        width: 100%;
+        height: 100%;
+        cursor: crosshair;
+    }
+
+    .snip-hint-wrap {
+        position: absolute;
+        top: 22px;
+        left: 0;
+        right: 0;
+        display: flex;
+        justify-content: center;
+        pointer-events: none;
+    }
+
+    .snip-hint-pill {
+        background-color: rgba(20, 28, 42, 0.88);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        color: #ffffff;
+        padding: 7px 14px;
+        border-radius: 999px;
+    }
+</style>

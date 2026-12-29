@@ -1,0 +1,876 @@
+<div class="overlay-shell flex h-full w-full flex-col bg-background text-foreground"
+     tabindex="0"
+     @onkeydown="OnKeyDown">
+    <!-- Slim Top Drag Header -->
+    <div class="overlay-header flex items-center justify-between px-3">
+        <div class="drag-strip flex flex-1 items-center gap-1.5" @onpointerdown="OnDragPointerDown">
+            <Svg Document="@BrandIcons.SottoMark" Class="w-4 h-4" />
+            <text class="text-xs font-medium text-muted-foreground">截图翻译</text>
+            @if (Regions.Count > 0)
+            {
+                <text class="text-xs text-muted-foreground">· 已识别 @Regions.Count 处文字</text>
+            }
+        </div>
+        <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="tb-btn"
+                aria-label="关闭 (Esc)" @onclick="OnCloseClick">
+            <Icon Document="@LucideIcons.X" Size="13px" />
+        </Button>
+    </div>
+
+    <!-- Screenshot / Translated Overlay Stage -->
+    <div class="stage-wrap relative flex min-h-0 flex-1 items-center justify-center overflow-auto p-2.5">
+        <div class="flex items-start gap-2.5">
+            @if (CompareMode && HasTranslation)
+            {
+                <!-- Left: Original Screenshot with selectable transparent OCR source text overlay -->
+                <div class="pane-frame relative" style="@GetStageSizeStyle()">
+                    <Image Class="stage-img" Source="@_imageSource" Width="@((float)ImageDisplayWidth)" Height="@((float)ImageDisplayHeight)" />
+                    @foreach (var region in Regions)
+                    {
+                        <div @key="region.Id"
+                             class="orig-patch"
+                             style="@GetOrigPatchStyle(region)"
+                             @ondblclick="() => OnCopySourceRegion(region)">
+                            <text class="orig-patch-text" style="@GetOrigPatchTextStyle(region)">@region.SourceText</text>
+                        </div>
+                    }
+                    <div class="corner-badge"><text class="text-xs text-white">原图 · 可拖选复制</text></div>
+                </div>
+            }
+
+            <!-- Main / Right: In-Place Translated Screenshot or Selectable Original -->
+            <div @ref="_translatedStageRef" class="pane-frame relative" style="@GetStageSizeStyle()">
+                <Image Class="stage-img" Source="@_imageSource" Width="@((float)ImageDisplayWidth)" Height="@((float)ImageDisplayHeight)" />
+
+                @if (ShowOriginal && Regions.Count > 0)
+                {
+                    <!-- Selectable transparent OCR source overlay directly over original image -->
+                    @foreach (var region in Regions)
+                    {
+                        <div @key="region.Id"
+                             class="orig-patch"
+                             style="@GetOrigPatchStyle(region)"
+                             @ondblclick="() => OnCopySourceRegion(region)">
+                            <text class="orig-patch-text" style="@GetOrigPatchTextStyle(region)">@region.SourceText</text>
+                        </div>
+                    }
+                }
+                else if (!ShowOriginal && Regions.Count > 0)
+                {
+                    @foreach (var region in Regions)
+                    {
+                        @if (!string.IsNullOrWhiteSpace(region.TranslatedText))
+                        {
+                            <div @key="region.Id"
+                                 class="trans-patch"
+                                 style="@GetPatchStyle(region)"
+                                 @ondblclick="() => OnCopyRegion(region)">
+                                <text class="patch-text" style="@GetPatchTextStyle(region)">@region.TranslatedText</text>
+                            </div>
+                        }
+                    }
+                }
+
+                @if (CompareMode && HasTranslation)
+                {
+                    <div class="corner-badge"><text class="text-xs text-white">译文</text></div>
+                }
+                else if (ShowOriginal && Regions.Count > 0)
+                {
+                    <div class="corner-badge"><text class="text-xs text-white">原图 · 可拖选或双击复制</text></div>
+                }
+
+                @if (Phase is OverlayPhase.Recognizing or OverlayPhase.Translating)
+                {
+                    <div class="@(HasTranslation ? "status-pill-corner" : "status-pill-center")">
+                        <div class="status-pill flex items-center gap-1.5">
+                            <Icon Document="@LucideIcons.Sparkles" Size="13px" />
+                            <text class="text-xs text-white">@(Phase == OverlayPhase.Recognizing ? "正在识别文字…" : "正在翻译…")</text>
+                        </div>
+                    </div>
+                }
+
+                @if (Phase == OverlayPhase.Error && !string.IsNullOrEmpty(ErrorMessage))
+                {
+                    <div class="status-pill-center">
+                        <div class="error-pill flex items-center gap-2">
+                            <Icon Document="@LucideIcons.CircleAlert" Size="14px" />
+                            <text class="text-xs">@ErrorMessage</text>
+                        </div>
+                    </div>
+                }
+
+                @if (!string.IsNullOrEmpty(ToastMessage))
+                {
+                    <div class="status-pill-center">
+                        <div class="status-pill">
+                            <text class="text-xs text-white">@ToastMessage</text>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Expandable Selectable Source & Translation Text Drawer -->
+    @if (ShowTextPanel && Regions.Count > 0)
+    {
+        <div class="text-drawer flex gap-3 px-3 py-2.5">
+            <div class="text-col flex min-w-0 flex-1 flex-col gap-1.5">
+                <div class="flex items-center justify-between">
+                    <text class="text-xs font-medium text-muted-foreground">识别原文（可自由选中复制）</text>
+                    <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Xs" Class="drawer-copy-btn"
+                            @onclick="OnCopyAllSource">
+                        <Icon Document="@LucideIcons.Copy" Size="12px" />
+                        <text class="text-xs">复制原文</text>
+                    </Button>
+                </div>
+                <textarea class="drawer-textarea w-full" readonly value="@GetAllSourceText()"></textarea>
+            </div>
+
+            <div class="drawer-divider"></div>
+
+            <div class="text-col flex min-w-0 flex-1 flex-col gap-1.5">
+                <div class="flex items-center justify-between">
+                    <text class="text-xs font-medium text-muted-foreground">翻译结果（可自由选中复制）</text>
+                    <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Xs" Class="drawer-copy-btn"
+                            Disabled="@(!HasTranslation)" @onclick="OnCopyAllText">
+                        <Icon Document="@LucideIcons.Copy" Size="12px" />
+                        <text class="text-xs">复制译文</text>
+                    </Button>
+                </div>
+                <textarea class="drawer-textarea w-full" readonly value="@GetAllTranslatedText()"></textarea>
+            </div>
+        </div>
+    }
+
+    <!-- Youdao / Sotto Style Compact Bottom Floating Toolbar -->
+    <div class="toolbar-bar flex items-center gap-1.5 px-2.5 py-1.5">
+        <div class="flex items-center gap-1">
+            <Select Value="@SourceLang" ValueChanged="OnSourceLangChanged" Disabled="@IsBusy">
+                <SelectTrigger Class="h-7 px-2 text-xs bg-muted border-0 shadow-none rounded-md">
+                    <text class="text-xs font-medium">@GetSourceLabel()</text>
+                </SelectTrigger>
+                <SelectContent>
+                    @foreach (var lang in Languages.SourceList)
+                    {
+                        <SelectItem @key="lang.Code" Value="@lang.Code">@lang.Name</SelectItem>
+                    }
+                </SelectContent>
+            </Select>
+
+            <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="tb-btn"
+                    Disabled="@IsBusy" aria-label="交换语言" @onclick="OnSwapLanguages">
+                <Svg Document="@BrandIcons.SwapArrows" Class="w-3.5 h-3.5" />
+            </Button>
+
+            <Select Value="@TargetLang" ValueChanged="OnTargetLangChanged" Disabled="@IsBusy">
+                <SelectTrigger Class="h-7 px-2 text-xs bg-muted border-0 shadow-none rounded-md">
+                    <text class="text-xs font-medium">@GetTargetLabel()</text>
+                </SelectTrigger>
+                <SelectContent>
+                    @foreach (var lang in Languages.TargetList)
+                    {
+                        <SelectItem @key="lang.Code" Value="@lang.Code">@lang.Name</SelectItem>
+                    }
+                </SelectContent>
+            </Select>
+
+            <div class="tb-sep"></div>
+
+            <!-- Side-by-side Compare Toggle -->
+            <div class="flex items-center gap-1.5 px-1">
+                <text class="text-xs text-muted-foreground">对照</text>
+                <Switch Checked="@CompareMode" CheckedChanged="OnCompareChanged" Disabled="@(!HasTranslation)" />
+            </div>
+
+            <div class="tb-sep"></div>
+
+            <!-- Toggle Selectable Source/Translation Text Panel -->
+            <Button Variant="@(ShowTextPanel ? ButtonVariant.Default : ButtonVariant.Ghost)" Size="ButtonSize.Xs"
+                    Class="@(ShowTextPanel ? "h-6 px-2 gap-1 rounded-md bg-primary text-primary-foreground" : "h-6 px-2 gap-1 rounded-md text-muted-foreground")"
+                    Disabled="@(Regions.Count == 0)"
+                    @onclick="OnToggleTextPanel">
+                <Icon Document="@LucideIcons.FileText" Size="13px" />
+                <text class="text-xs">原文</text>
+            </Button>
+        </div>
+
+        <div class="drag-strip flex-1" @onpointerdown="OnDragPointerDown"></div>
+
+        <div class="flex items-center gap-0.5">
+            <Button Variant="@(ShowOriginal ? ButtonVariant.Default : ButtonVariant.Ghost)" Size="ButtonSize.IconXs"
+                    Class="@(ShowOriginal ? "h-6 w-6 rounded-md bg-primary text-primary-foreground" : "h-6 w-6 rounded-md text-muted-foreground")"
+                    Disabled="@(!HasTranslation)"
+                    aria-label="切换原图/译图" @onclick="OnToggleOriginal">
+                @if (ShowOriginal)
+                {
+                    <Icon Document="@LucideIcons.EyeOff" Size="14px" />
+                }
+                else
+                {
+                    <Icon Document="@LucideIcons.Eye" Size="14px" />
+                }
+            </Button>
+
+            <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="tb-btn"
+                    Disabled="@(!HasTranslation)"
+                    aria-label="复制译图 (Ctrl+C)" @onclick="OnCopyImage">
+                <Icon Document="@LucideIcons.Image" Size="14px" />
+            </Button>
+
+            <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="tb-btn"
+                    Disabled="@(!HasTranslation)"
+                    aria-label="复制全部译文" @onclick="OnCopyAllText">
+                <Icon Document="@LucideIcons.Copy" Size="14px" />
+            </Button>
+
+            <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="tb-btn"
+                    Disabled="@(Regions.Count == 0)"
+                    aria-label="送入主气泡多引擎对比" @onclick="OnSendBubbleClick">
+                <Icon Document="@LucideIcons.ArrowUpRight" Size="14px" />
+            </Button>
+
+            <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="tb-btn"
+                    Disabled="@(!HasTranslation)"
+                    aria-label="保存译图为 PNG (Ctrl+S)" @onclick="OnSavePng">
+                <Icon Document="@LucideIcons.Save" Size="14px" />
+            </Button>
+
+            <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="tb-btn"
+                    Disabled="@(IsBusy || Regions.Count == 0)"
+                    aria-label="重新翻译" @onclick="OnRetranslate">
+                <Icon Document="@LucideIcons.RefreshCw" Size="13px" />
+            </Button>
+
+            <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="tb-btn"
+                    aria-label="关闭 (Esc)" @onclick="OnCloseClick">
+                <Icon Document="@LucideIcons.X" Size="14px" />
+            </Button>
+        </div>
+    </div>
+</div>
+
+@code {
+    private enum OverlayPhase { Recognizing, Translating, Ready, Error }
+
+    public Bitmap? SourceBitmap { get; set; }
+    public double ImageDisplayWidth { get; set; } = 400;
+    public double ImageDisplayHeight { get; set; } = 240;
+    public double DpiScale { get; set; } = 1.0;
+    public string InitialTargetLang { get; set; } = "zh-HANS";
+    public Action<bool>? OnCompareToggled { get; set; }
+    public Action<bool>? OnTextPanelToggled { get; set; }
+    public Action<string>? OnSendToBubble { get; set; }
+    public Action? OnRequestClose { get; set; }
+
+    [State] OverlayPhase _phase = OverlayPhase.Recognizing;
+    [State] IReadOnlyList<OcrRegion> _regions = [];
+    [State] string _sourceLang = "auto";
+    [State] string _targetLang = "auto";
+    [State] string _detectedLang = string.Empty;
+    [State] string _resolvedTarget = "zh-HANS";
+    [State] bool _compareMode = false;
+    [State] bool _showOriginal = false;
+    [State] bool _showTextPanel = false;
+    [State] string _errorMessage = string.Empty;
+    [State] string _toastMessage = string.Empty;
+
+    private readonly Ref<Element> _translatedStageRef = new();
+    private ImageSource? _imageSource;
+    private CancellationTokenSource? _cts;
+    private int _toastSeq;
+
+    private bool IsBusy => Phase is OverlayPhase.Recognizing or OverlayPhase.Translating;
+    private bool HasTranslation => Regions.Any(r => !string.IsNullOrWhiteSpace(r.TranslatedText));
+
+    protected override void OnMount()
+    {
+        base.OnMount();
+        if (SourceBitmap is not null)
+            _imageSource = ImageSource.FromBitmap(SourceBitmap);
+        ResolvedTarget = InitialTargetLang;
+        StartOcrAndTranslate();
+    }
+
+    protected override void OnUnmount()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+        _cts = null;
+        base.OnUnmount();
+    }
+
+    private void StartOcrAndTranslate()
+    {
+        if (SourceBitmap is null) return;
+        _cts?.Cancel();
+        _cts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _cts = cts;
+
+        Phase = OverlayPhase.Recognizing;
+        ErrorMessage = string.Empty;
+
+        var bmp = SourceBitmap;
+        var ctrl = AppController.Instance;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var lines = await ctrl.OcrEngine.RecognizeAsync(bmp, ct: cts.Token);
+                var extracted = ImageTranslateEngine.ExtractRegions(bmp, lines);
+
+                if (extracted.Count == 0)
+                {
+                    ctrl.PostToUi(() =>
+                    {
+                        if (cts.IsCancellationRequested) return;
+                        Phase = OverlayPhase.Error;
+                        ErrorMessage = "未识别到文字，请框选包含清晰文字的区域";
+                    });
+                    return;
+                }
+
+                ctrl.PostToUi(() =>
+                {
+                    if (cts.IsCancellationRequested) return;
+                    Regions = extracted;
+                    Phase = OverlayPhase.Translating;
+                });
+
+                await RunTranslateRegionsAsync(extracted, cts.Token);
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                ctrl.PostToUi(() =>
+                {
+                    if (cts.IsCancellationRequested) return;
+                    Phase = OverlayPhase.Error;
+                    ErrorMessage = ex.Message;
+                });
+            }
+        }, cts.Token);
+    }
+
+    private void RetranslateExisting()
+    {
+        var current = Regions;
+        if (current.Count == 0) return;
+        _cts?.Cancel();
+        _cts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _cts = cts;
+
+        Phase = OverlayPhase.Translating;
+        ErrorMessage = string.Empty;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await RunTranslateRegionsAsync(current, cts.Token);
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                AppController.Instance.PostToUi(() =>
+                {
+                    if (cts.IsCancellationRequested) return;
+                    Phase = OverlayPhase.Error;
+                    ErrorMessage = ex.Message;
+                });
+            }
+        }, cts.Token);
+    }
+
+    private async Task RunTranslateRegionsAsync(IReadOnlyList<OcrRegion> regions, CancellationToken ct)
+    {
+        var ctrl = AppController.Instance;
+        var providers = ctrl.Orchestrator.GetEnabledProviders();
+        string srcLang = SourceLang;
+        string tgtLang = TargetLang;
+
+        var (translated, detected, resolvedTarget) = await ImageTranslateEngine.TranslateRegionsAsync(
+            regions,
+            srcLang,
+            tgtLang,
+            ctrl.Store.Settings.DefaultTargetLang,
+            providers,
+            onProgress: (partial, det, tgt) =>
+            {
+                ctrl.PostToUi(() =>
+                {
+                    if (ct.IsCancellationRequested) return;
+                    Regions = partial;
+                    DetectedLang = det;
+                    ResolvedTarget = tgt;
+                });
+            },
+            ct);
+
+        string joinedSrc = string.Join("\n", translated.Select(r => r.SourceText));
+        string joinedDst = string.Join("\n", translated.Select(r => r.TranslatedText));
+        ctrl.Store.AddHistory(joinedSrc, joinedDst, detected, resolvedTarget, "截图翻译");
+
+        ctrl.PostToUi(() =>
+        {
+            if (ct.IsCancellationRequested) return;
+            Regions = translated;
+            DetectedLang = detected;
+            ResolvedTarget = resolvedTarget;
+            Phase = OverlayPhase.Ready;
+            ctrl.HistoryItems.Value = [.. ctrl.Store.History];
+        });
+    }
+
+    private string GetStageSizeStyle() =>
+        $"width: {ImageDisplayWidth:F0}px; height: {ImageDisplayHeight:F0}px;";
+
+    private string GetPatchStyle(OcrRegion r)
+    {
+        if (SourceBitmap is null || SourceBitmap.Width <= 0 || SourceBitmap.Height <= 0)
+            return string.Empty;
+
+        double sx = ImageDisplayWidth / SourceBitmap.Width;
+        double sy = ImageDisplayHeight / SourceBitmap.Height;
+
+        double padX = Math.Clamp(r.LineHeight * sx * 0.14, 1.5, 4.0);
+        double padY = Math.Clamp(r.LineHeight * sy * 0.10, 1.0, 3.0);
+
+        double left = Math.Max(0, r.Box.X * sx - padX);
+        double top = Math.Max(0, r.Box.Y * sy - padY);
+        double width = Math.Min(ImageDisplayWidth - left, r.Box.Width * sx + padX * 2);
+        double height = Math.Min(ImageDisplayHeight - top, r.Box.Height * sy + padY * 2);
+
+        return $"left: {left:F1}px; top: {top:F1}px; min-width: {width:F1}px; max-width: {Math.Min(ImageDisplayWidth - left, Math.Max(width * 1.25, width + 24)):F1}px; min-height: {height:F1}px; background-color: {r.Background.ToCssHex()};";
+    }
+
+    private string GetPatchTextStyle(OcrRegion r)
+    {
+        double sy = SourceBitmap is { Height: > 0 } ? ImageDisplayHeight / SourceBitmap.Height : 1.0;
+        double linePx = r.LineHeight * sy;
+        double baseFont = Math.Clamp(linePx * 0.78, 10.0, 28.0);
+
+        if (r.LineCount == 1 && r.TranslatedText.Length > r.SourceText.Length * 1.35 && r.TranslatedText.Length > 8)
+            baseFont = Math.Max(9.5, baseFont * 0.86);
+
+        return $"color: {r.Foreground.ToCssHex()}; font-size: {baseFont:F1}px; line-height: 1.22;";
+    }
+
+    private string GetOrigPatchStyle(OcrRegion r)
+    {
+        if (SourceBitmap is null || SourceBitmap.Width <= 0 || SourceBitmap.Height <= 0)
+            return string.Empty;
+
+        double sx = ImageDisplayWidth / SourceBitmap.Width;
+        double sy = ImageDisplayHeight / SourceBitmap.Height;
+        double left = Math.Max(0, r.Box.X * sx);
+        double top = Math.Max(0, r.Box.Y * sy);
+        double width = Math.Min(ImageDisplayWidth - left, r.Box.Width * sx);
+        double height = Math.Min(ImageDisplayHeight - top, r.Box.Height * sy);
+
+        return $"left: {left:F1}px; top: {top:F1}px; width: {width:F1}px; height: {height:F1}px;";
+    }
+
+    private string GetOrigPatchTextStyle(OcrRegion r)
+    {
+        double sy = SourceBitmap is { Height: > 0 } ? ImageDisplayHeight / SourceBitmap.Height : 1.0;
+        double fontPx = Math.Clamp(r.LineHeight * sy * 0.80, 10.0, 32.0);
+        return $"font-size: {fontPx:F1}px; line-height: 1.15;";
+    }
+
+    private string GetAllSourceText() =>
+        string.Join("\n", Regions.Select(r => r.SourceText).Where(t => !string.IsNullOrWhiteSpace(t)));
+
+    private string GetAllTranslatedText() =>
+        string.Join("\n", Regions.Select(r => r.TranslatedText).Where(t => !string.IsNullOrWhiteSpace(t)));
+
+    private string GetSourceLabel()
+    {
+        if (SourceLang == "auto" && !string.IsNullOrEmpty(DetectedLang))
+            return "自动 · " + Languages.GetName(DetectedLang);
+        return Languages.GetName(SourceLang, isSource: true);
+    }
+
+    private string GetTargetLabel()
+    {
+        if (TargetLang == "auto" && !string.IsNullOrEmpty(ResolvedTarget))
+            return "自动 · " + Languages.GetName(ResolvedTarget);
+        return Languages.GetName(TargetLang, isSource: false);
+    }
+
+    private void OnDragPointerDown(PointerEvent e)
+    {
+        if (e.Button == PointerButtons.Left)
+            HostWindow?.BeginDragMove();
+    }
+
+    private void OnSourceLangChanged(string value)
+    {
+        SourceLang = value;
+        RetranslateExisting();
+    }
+
+    private void OnTargetLangChanged(string value)
+    {
+        TargetLang = value;
+        RetranslateExisting();
+    }
+
+    private void OnSwapLanguages()
+    {
+        string effSrc = SourceLang == "auto" ? (string.IsNullOrEmpty(DetectedLang) ? "en" : DetectedLang) : SourceLang;
+        string effTgt = TargetLang == "auto" ? ResolvedTarget : TargetLang;
+        if (effSrc == effTgt) return;
+        SourceLang = effTgt;
+        TargetLang = effSrc;
+        RetranslateExisting();
+    }
+
+    private void OnCompareChanged(bool next)
+    {
+        CompareMode = next;
+        if (next) ShowOriginal = false;
+        OnCompareToggled?.Invoke(next);
+    }
+
+    private void OnToggleTextPanel()
+    {
+        bool next = !ShowTextPanel;
+        ShowTextPanel = next;
+        OnTextPanelToggled?.Invoke(next);
+    }
+
+    private void OnToggleOriginal() => ShowOriginal = !ShowOriginal;
+    private void OnRetranslate() => RetranslateExisting();
+    private void OnCloseClick() => OnRequestClose?.Invoke();
+
+    private void OnCopyRegion(OcrRegion region)
+    {
+        if (string.IsNullOrWhiteSpace(region.TranslatedText)) return;
+        _ = Platform.Clipboard.SetTextAsync(region.TranslatedText);
+        ShowToast("已复制该句译文");
+    }
+
+    private void OnCopySourceRegion(OcrRegion region)
+    {
+        if (string.IsNullOrWhiteSpace(region.SourceText)) return;
+        _ = Platform.Clipboard.SetTextAsync(region.SourceText);
+        ShowToast("已复制该句原文");
+    }
+
+    private void OnCopyAllSource()
+    {
+        string all = GetAllSourceText();
+        if (all.Length == 0) return;
+        _ = Platform.Clipboard.SetTextAsync(all);
+        ShowToast("已复制全部原文");
+    }
+
+    private void OnCopyAllText()
+    {
+        string all = GetAllTranslatedText();
+        if (all.Length == 0) return;
+        _ = Platform.Clipboard.SetTextAsync(all);
+        ShowToast("已复制全部译文");
+    }
+
+    private void OnSendBubbleClick()
+    {
+        string src = GetAllSourceText();
+        if (src.Length > 0) OnSendToBubble?.Invoke(src);
+    }
+
+    private async void OnCopyImage()
+    {
+        var el = _translatedStageRef.Current;
+        if (el is null) return;
+        try
+        {
+            using var snap = el.CaptureSubtreeSnapshot((float)DpiScale);
+            if (snap is not null)
+            {
+                await Platform.Clipboard.SetImageAsync(snap);
+                ShowToast("已复制译图");
+            }
+        }
+        catch
+        {
+            ShowToast("复制译图失败");
+        }
+    }
+
+    private async void OnSavePng()
+    {
+        var el = _translatedStageRef.Current;
+        if (el is null) return;
+        using var snap = el.CaptureSubtreeSnapshot((float)DpiScale);
+        if (snap is null) return;
+
+        var opts = new FilePickerOptions
+        {
+            Title = "保存翻译结果图片",
+            SuggestedFileName = $"SottoAwA-{DateTime.Now:yyyyMMdd-HHmmss}.png",
+            DefaultExtension = "png",
+        };
+        opts.FileTypes.Add(new FilePickerFileType("PNG 图片") { Patterns = { "*.png" } });
+
+        var pick = await Platform.Files.PickSaveFileAsync(opts);
+        if (pick.IsOk && pick.Value is { } file)
+        {
+            try
+            {
+                byte[] png = PngCodec.Encode(snap);
+                await using var stream = await file.OpenWriteAsync();
+                await stream.WriteAsync(png);
+                ShowToast("已保存 PNG");
+            }
+            catch
+            {
+                ShowToast("保存失败");
+            }
+        }
+    }
+
+    private void OnKeyDown(KeyEvent e)
+    {
+        if (e.PhysicalKey == PhysicalKey.Escape)
+        {
+            OnRequestClose?.Invoke();
+        }
+        else if (e.HasPrimaryModifier && e.PhysicalKey == PhysicalKey.KeyC && HasTranslation)
+        {
+            // Never hijack Ctrl+C when the user has selected OCR source/translated text or is inside a textarea!
+            var focusedTag = Root?.FocusManager?.FocusedElement?.Tag;
+            bool inTextControl = focusedTag is "textarea" or "input";
+            if (Root?.Selection is { HasSelection: true, SelectedText: { Length: > 0 } selText })
+            {
+                _ = Platform.Clipboard.SetTextAsync(selText);
+                ShowToast("已复制选中文本");
+                return;
+            }
+            if (!inTextControl)
+            {
+                OnCopyImage();
+            }
+        }
+        else if (e.HasPrimaryModifier && e.PhysicalKey == PhysicalKey.KeyS && HasTranslation)
+        {
+            OnSavePng();
+        }
+    }
+
+    private void ShowToast(string msg)
+    {
+        int seq = ++_toastSeq;
+        ToastMessage = msg;
+        _ = ClearToastAsync(seq);
+    }
+
+    private async Task ClearToastAsync(int seq)
+    {
+        await Task.Delay(1300);
+        AppController.Instance.PostToUi(() =>
+        {
+            if (_toastSeq == seq) ToastMessage = string.Empty;
+        });
+    }
+}
+
+<style>
+    .overlay-shell {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow: hidden;
+    }
+
+    .overlay-header {
+        height: 30px;
+        border-bottom: 1px solid var(--border);
+        background-color: var(--background);
+        user-select: none;
+    }
+
+    .drag-strip {
+        height: 100%;
+        cursor: move;
+    }
+
+    .stage-wrap {
+        background-color: var(--muted);
+    }
+
+    .pane-frame {
+        border-radius: 6px;
+        overflow: hidden;
+        border: 1px solid var(--border);
+        background-color: #11151d;
+    }
+
+    .stage-img {
+        display: block;
+        width: 100%;
+        height: 100%;
+    }
+
+    .trans-patch {
+        position: absolute;
+        border-radius: 3px;
+        padding: 1px 3px;
+        display: flex;
+        align-items: center;
+        cursor: text;
+        box-sizing: border-box;
+    }
+
+    .trans-patch:hover {
+        outline: 1px solid #2898ff;
+    }
+
+    .patch-text {
+        white-space: pre-wrap;
+        word-break: break-word;
+        user-select: text;
+    }
+
+    .orig-patch {
+        position: absolute;
+        border-radius: 2px;
+        display: flex;
+        align-items: center;
+        cursor: text;
+        box-sizing: border-box;
+        background-color: transparent;
+    }
+
+    .orig-patch:hover {
+        background-color: rgba(40, 152, 255, 0.12);
+        outline: 1px dashed rgba(40, 152, 255, 0.65);
+    }
+
+    .orig-patch-text {
+        color: transparent;
+        user-select: text;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+
+    .corner-badge {
+        position: absolute;
+        top: 6px;
+        left: 6px;
+        background-color: rgba(20, 33, 52, 0.82);
+        padding: 2px 7px;
+        border-radius: 4px;
+        pointer-events: none;
+    }
+
+    .status-pill-center {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+    }
+
+    .status-pill-corner {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        pointer-events: none;
+    }
+
+    .status-pill {
+        background-color: rgba(20, 33, 52, 0.9);
+        color: #ffffff;
+        padding: 6px 12px;
+        border-radius: 8px;
+    }
+
+    .error-pill {
+        background-color: rgba(43, 21, 24, 0.94);
+        border: 1px solid rgba(255, 138, 138, 0.45);
+        color: #ffd4d4;
+        padding: 7px 12px;
+        border-radius: 8px;
+    }
+
+    .text-drawer {
+        height: 184px;
+        border-top: 1px solid var(--border);
+        background-color: var(--background);
+    }
+
+    .drawer-divider {
+        width: 1px;
+        background-color: var(--border);
+    }
+
+    .drawer-copy-btn {
+        height: 22px;
+        padding: 0 7px;
+        gap: 4px;
+        color: var(--muted-foreground);
+    }
+
+    .drawer-textarea {
+        flex: 1;
+        min-height: 0;
+        background-color: var(--muted);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 7px 9px;
+        font-size: 13px;
+        line-height: 1.55;
+        color: var(--foreground);
+        resize: none;
+        outline: none;
+        user-select: text;
+    }
+
+    .toolbar-bar {
+        height: 42px;
+        border-top: 1px solid var(--border);
+        background-color: var(--background);
+        user-select: none;
+    }
+
+    .tb-sep {
+        width: 1px;
+        height: 16px;
+        background-color: var(--border);
+        margin: 0 3px;
+    }
+
+    .tb-pill {
+        height: 26px;
+        padding: 0 8px;
+        gap: 4px;
+        border-radius: 6px;
+        color: var(--muted-foreground);
+    }
+
+    .tb-pill-active {
+        color: #2f7fe8;
+        background-color: rgba(47, 127, 232, 0.14);
+    }
+
+    .tb-btn {
+        width: 26px;
+        height: 26px;
+        border-radius: 6px;
+        color: var(--muted-foreground);
+    }
+
+    .tb-btn-active {
+        color: #2f7fe8;
+        background-color: rgba(47, 127, 232, 0.14);
+    }
+</style>

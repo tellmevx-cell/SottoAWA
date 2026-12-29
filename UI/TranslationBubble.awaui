@@ -1,0 +1,644 @@
+<div class="bubble-shell flex h-full w-full flex-col bg-background text-foreground" @onkeydown="OnRootKeyDown">
+    <!-- Top Header: left/center drag strip is a SIBLING of the right button bar so BeginDragMove never swallows button clicks -->
+    <div class="header-bar flex items-center justify-between px-3 py-1.5">
+        <div class="drag-strip flex flex-1 items-center gap-2" @onpointerdown="OnHeaderPointerDown">
+            <Svg Document="@BrandIcons.SottoMark" Class="brand-mark" />
+            <text class="text-xs font-medium text-muted-foreground">SottoAwA</text>
+        </div>
+        <div class="flex items-center gap-0.5">
+            <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="h-6 w-6 rounded-md text-muted-foreground"
+                    aria-label="截图翻译" @onclick="OnScreenshotClick">
+                <Svg Document="@BrandIcons.CropSnip" Class="w-3.5 h-3.5" />
+            </Button>
+            <Button Variant="@(_showHistory ? ButtonVariant.Secondary : ButtonVariant.Ghost)" Size="ButtonSize.IconXs"
+                    Class="@(_showHistory ? "h-6 w-6 rounded-md bg-primary/15 text-primary" : "h-6 w-6 rounded-md text-muted-foreground")"
+                    aria-label="翻译历史" @onclick="OnToggleHistory">
+                <Icon Document="@LucideIcons.Clock" Size="14px" />
+            </Button>
+            <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="h-6 w-6 rounded-md text-muted-foreground"
+                    aria-label="切换深浅主题" @onclick="OnToggleTheme">
+                @if (_isDark)
+                {
+                    <Icon Document="@LucideIcons.Sun" Size="14px" />
+                }
+                else
+                {
+                    <Icon Document="@LucideIcons.Moon" Size="14px" />
+                }
+            </Button>
+            <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="h-6 w-6 rounded-md text-muted-foreground"
+                    aria-label="设置" @onclick="OnOpenSettings">
+                <Icon Document="@LucideIcons.Settings" Size="14px" />
+            </Button>
+            <Button Variant="@(_isPinned ? ButtonVariant.Default : ButtonVariant.Ghost)" Size="ButtonSize.IconXs"
+                    Class="@(_isPinned ? "h-6 w-6 rounded-md bg-primary text-primary-foreground shadow-xs" : "h-6 w-6 rounded-md text-muted-foreground")"
+                    aria-label="@(_isPinned ? "已置顶（点击取消置顶）" : "置顶窗口")" @onclick="OnTogglePin">
+                <Icon Document="@LucideIcons.Pin" Size="14px" />
+            </Button>
+            <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="h-6 w-6 rounded-md text-muted-foreground"
+                    aria-label="隐藏到托盘 (Esc)" @onclick="OnCloseClick">
+                <Icon Document="@LucideIcons.X" Size="14px" />
+            </Button>
+        </div>
+    </div>
+
+    <!-- Borderless Source Composer -->
+    <div class="flex flex-col px-3.5 pb-2.5">
+        <textarea class="composer-input w-full"
+                  placeholder="输入或粘贴文本，按 Enter 翻译，Shift+Enter 换行…"
+                  @bind="Ctrl.SourceText"
+                  @onkeydown="OnComposerKeyDown"></textarea>
+
+        <!-- Language Bar & Source Actions -->
+        <div class="mt-2 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1">
+                <Select Value="@_sourceLang" ValueChanged="OnSourceLangChanged">
+                    <SelectTrigger Class="h-7 px-2.5 text-xs bg-muted border-0 shadow-none rounded-md text-foreground">
+                        <text class="text-xs font-medium text-foreground">@GetSourceTriggerLabel()</text>
+                    </SelectTrigger>
+                    <SelectContent>
+                        @foreach (var lang in Languages.SourceList)
+                        {
+                            <SelectItem @key="lang.Code" Value="@lang.Code">@lang.Name</SelectItem>
+                        }
+                    </SelectContent>
+                </Select>
+
+                <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="swap-btn"
+                        aria-label="交换语言" @onclick="OnSwapLanguages">
+                    <Svg Document="@BrandIcons.SwapArrows" Class="w-3.5 h-3.5" />
+                </Button>
+
+                <Select Value="@_targetLang" ValueChanged="OnTargetLangChanged">
+                    <SelectTrigger Class="h-7 px-2.5 text-xs bg-muted border-0 shadow-none rounded-md text-foreground">
+                        <text class="text-xs font-medium text-foreground">@GetTargetTriggerLabel()</text>
+                    </SelectTrigger>
+                    <SelectContent>
+                        @foreach (var lang in Languages.TargetList)
+                        {
+                            <SelectItem @key="lang.Code" Value="@lang.Code">@lang.Name</SelectItem>
+                        }
+                    </SelectContent>
+                </Select>
+            </div>
+
+            <div class="flex items-center gap-1">
+                @if (!string.IsNullOrEmpty(_sourceText))
+                {
+                    <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="icon-btn"
+                            aria-label="复制原文" @onclick="OnCopySource">
+                        @if (CopiedKey == "source")
+                        {
+                            <Icon Document="@LucideIcons.Check" Size="13px" />
+                        }
+                        else
+                        {
+                            <Icon Document="@LucideIcons.Copy" Size="13px" />
+                        }
+                    </Button>
+                    <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="icon-btn"
+                            aria-label="清空" @onclick="OnClearSource">
+                        <Icon Document="@LucideIcons.Trash2" Size="13px" />
+                    </Button>
+                }
+                <Button Variant="ButtonVariant.Default" Size="ButtonSize.IconXs" Class="submit-btn"
+                        Disabled="@string.IsNullOrWhiteSpace(_sourceText)"
+                        aria-label="翻译 (Enter)" @onclick="OnTranslateClick">
+                    <Icon Document="@LucideIcons.Send" Size="13px" />
+                </Button>
+            </div>
+        </div>
+
+        @if (!string.IsNullOrEmpty(_statusBanner))
+        {
+            <div class="mt-2 rounded-md bg-muted px-2.5 py-1.5">
+                <text class="text-xs text-muted-foreground">@_statusBanner</text>
+            </div>
+        }
+    </div>
+
+    <div class="divider-line w-full"></div>
+
+    <!-- Scrollable Results / History / Empty State -->
+    <div class="results-scroll flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 py-3">
+        @if (_showHistory)
+        {
+            <div class="flex items-center justify-between">
+                <text class="text-xs font-medium text-muted-foreground">最近翻译 (@_history.Count)</text>
+                @if (_history.Count > 0)
+                {
+                    <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Xs" @onclick="OnClearHistory">清空历史</Button>
+                }
+            </div>
+
+            @if (_history.Count == 0)
+            {
+                <div class="empty-box flex flex-1 flex-col items-center justify-center gap-1.5 py-10">
+                    <Icon Document="@LucideIcons.Clock" Size="22px" />
+                    <text class="text-xs text-muted-foreground">暂无翻译历史</text>
+                </div>
+            }
+            else
+            {
+                @foreach (var item in _history)
+                {
+                    <div @key="item.Id" class="history-card flex flex-col gap-1 rounded-lg px-3 py-2.5"
+                         @onclick="() => OnSelectHistory(item)">
+                        <div class="flex items-center justify-between gap-2">
+                            <text class="history-src min-w-0 flex-1 text-xs font-medium text-foreground">@Truncate(item.SourceText, 56)</text>
+                            <text class="history-provider shrink-0 text-xs text-muted-foreground">@item.ProviderName</text>
+                        </div>
+                        <text class="history-dst text-xs text-muted-foreground">@Truncate(item.TranslatedText, 84)</text>
+                    </div>
+                }
+            }
+        }
+        else if (_cards.Count == 0)
+        {
+            <div class="flex flex-1 flex-col justify-between gap-3 pt-1 pb-1">
+                <div class="flex w-full flex-col gap-2">
+                    <div class="quick-action-card flex items-center justify-between rounded-lg px-3.5 py-3"
+                         @onclick="OnScreenshotClick">
+                        <div class="flex items-center gap-2.5">
+                            <div class="quick-icon-wrap flex items-center justify-center rounded-md">
+                                <Svg Document="@BrandIcons.CropSnip" Class="w-4 h-4" />
+                            </div>
+                            <div class="flex flex-col gap-0.5">
+                                <text class="text-sm font-medium text-foreground">截图翻译</text>
+                                <text class="text-xs text-muted-foreground">框选屏幕任意区域，原地覆盖译文或左右对照</text>
+                            </div>
+                        </div>
+                        <Badge Variant="BadgeVariant.Outline">@_screenshotHotKey</Badge>
+                    </div>
+
+                    <div class="quick-action-card flex items-center justify-between rounded-lg px-3.5 py-3"
+                         @onclick="OnScreenshotBubbleClick">
+                        <div class="flex items-center gap-2.5">
+                            <div class="quick-icon-wrap flex items-center justify-center rounded-md">
+                                <Svg Document="@BrandIcons.ScanText" Class="w-4 h-4" />
+                            </div>
+                            <div class="flex flex-col gap-0.5">
+                                <text class="text-sm font-medium text-foreground">截图识字并对比</text>
+                                <text class="text-xs text-muted-foreground">本地离线 OCR 识别后送入多引擎同屏对比</text>
+                            </div>
+                        </div>
+                        <Badge Variant="BadgeVariant.Outline">离线 OCR</Badge>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-center pt-2">
+                    <text class="text-xs text-muted-foreground">@_hotKeyStatus</text>
+                </div>
+            </div>
+        }
+        else
+        {
+            @foreach (var card in _cards)
+            {
+                <div @key="card.ProviderId" class="result-card flex flex-col gap-2 rounded-lg px-3.5 py-2.5">
+                    <div class="flex items-center justify-between" @onclick="() => OnToggleCard(card.ProviderId)">
+                        <div class="flex items-center gap-2">
+                            <text class="text-xs font-medium text-muted-foreground">@card.ProviderName</text>
+                            @if (card.Status == CardStatus.Streaming)
+                            {
+                                <text class="streaming-badge text-xs">生成中…</text>
+                            }
+                            else if (card.Status == CardStatus.Loading)
+                            {
+                                <text class="text-xs text-muted-foreground">翻译中…</text>
+                            }
+                        </div>
+                        <div class="text-muted-foreground">
+                            @if (card.Collapsed)
+                            {
+                                <Icon Document="@LucideIcons.ChevronRight" Size="14px" />
+                            }
+                            else
+                            {
+                                <Icon Document="@LucideIcons.ChevronDown" Size="14px" />
+                            }
+                        </div>
+                    </div>
+
+                    @if (!card.Collapsed)
+                    {
+                        @if (card.Status == CardStatus.Loading)
+                        {
+                            <div class="flex flex-col gap-1.5 py-1">
+                                <Skeleton Class="h-3.5 w-4/5" />
+                                <Skeleton Class="h-3.5 w-3/5" />
+                            </div>
+                        }
+                        else if (card.Status == CardStatus.Error)
+                        {
+                            <div class="flex items-center justify-between gap-2">
+                                <text class="text-xs text-destructive">@(card.ErrorMessage ?? "翻译失败")</text>
+                                <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Xs"
+                                        @onclick="() => OnRetryCard(card.ProviderId)">重试</Button>
+                            </div>
+                        }
+                        else if (card.Dictionary is { } dict)
+                        {
+                            <div class="flex flex-col gap-2">
+                                @if (!string.IsNullOrEmpty(dict.UkPhone) || !string.IsNullOrEmpty(dict.UsPhone))
+                                {
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        @if (!string.IsNullOrEmpty(dict.UkPhone))
+                                        {
+                                            <Badge Variant="BadgeVariant.Secondary">英 /@dict.UkPhone/</Badge>
+                                        }
+                                        @if (!string.IsNullOrEmpty(dict.UsPhone))
+                                        {
+                                            <Badge Variant="BadgeVariant.Secondary">美 /@dict.UsPhone/</Badge>
+                                        }
+                                    </div>
+                                }
+                                <div class="flex flex-col gap-1">
+                                    @foreach (var def in dict.Definitions)
+                                    {
+                                        <div @key="def.Pos + def.Meaning" class="flex items-baseline gap-1.5">
+                                            @if (!string.IsNullOrEmpty(def.Pos))
+                                            {
+                                                <text class="dict-pos text-xs font-medium">@def.Pos</text>
+                                            }
+                                            <text class="result-text text-foreground">@def.Meaning</text>
+                                        </div>
+                                    }
+                                </div>
+                                @if (dict.Examples.Count > 0)
+                                {
+                                    <div class="dict-examples flex flex-col gap-1.5 pt-1">
+                                        @foreach (var ex in dict.Examples)
+                                        {
+                                            <div @key="ex.En" class="flex flex-col gap-0.5">
+                                                <text class="text-xs text-foreground">@ex.En</text>
+                                                <text class="text-xs text-muted-foreground">@ex.Zh</text>
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            <text class="result-text text-foreground">@card.Text</text>
+                        }
+
+                        @if (card.Status == CardStatus.Done && !string.IsNullOrWhiteSpace(card.Text))
+                        {
+                            var chips = NamingConverter.BuildChips(card.Text);
+                            <div class="flex flex-wrap items-center gap-1 pt-0.5">
+                                <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="card-action-btn"
+                                        aria-label="复制译文" @onclick="() => OnCopyText(card.ProviderId, card.Text)">
+                                    @if (CopiedKey == card.ProviderId)
+                                    {
+                                        <Icon Document="@LucideIcons.Check" Size="13px" />
+                                    }
+                                    else
+                                    {
+                                        <Icon Document="@LucideIcons.Copy" Size="13px" />
+                                    }
+                                </Button>
+                                <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" Class="card-action-btn"
+                                        aria-label="重新翻译" @onclick="() => OnRetryCard(card.ProviderId)">
+                                    <Icon Document="@LucideIcons.RefreshCw" Size="12px" />
+                                </Button>
+
+                                @if (chips.Count > 0)
+                                {
+                                    <div class="chip-sep"></div>
+                                    @foreach (var chip in chips)
+                                    {
+                                        var chipKey = card.ProviderId + ":" + chip.Label;
+                                        <div @key="chipKey"
+                                             class="@(CopiedKey == chipKey ? "naming-chip naming-chip-copied" : "naming-chip")"
+                                             @onclick="() => OnCopyText(chipKey, chip.Value)">
+                                            <text class="text-xs">@(CopiedKey == chipKey ? "已复制" : chip.Label)</text>
+                                        </div>
+                                    }
+                                }
+                            </div>
+                        }
+                    }
+                </div>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    [State] string _copiedKey = string.Empty;
+
+    private AppController Ctrl => AppController.Instance;
+    private string _sourceText => Ctrl.SourceText.Value;
+    private string _sourceLang => Ctrl.SourceLang.Value;
+    private string _targetLang => Ctrl.TargetLang.Value;
+    private string _detectedLang => Ctrl.DetectedLang.Value;
+    private string _resolvedTarget => Ctrl.ResolvedTargetLang.Value;
+    private IReadOnlyList<ProviderCardState> _cards => Ctrl.Cards.Value;
+    private bool _isPinned => Ctrl.IsPinned.Value;
+    private bool _isDark => Ctrl.IsDark.Value;
+    private string _statusBanner => Ctrl.StatusBanner.Value;
+    private bool _showHistory => Ctrl.ShowHistory.Value;
+    private IReadOnlyList<HistoryItem> _history => Ctrl.HistoryItems.Value;
+    private string _hotKeyStatus => Ctrl.HotKeyStatus.Value;
+    private string _screenshotHotKey => Ctrl.ScreenshotHotKeyLabel.Value;
+
+    private string GetSourceTriggerLabel()
+    {
+        if (_sourceLang == "auto" && !string.IsNullOrEmpty(_detectedLang))
+            return "自动 · " + Languages.GetName(_detectedLang);
+        return Languages.GetName(_sourceLang, isSource: true);
+    }
+
+    private string GetTargetTriggerLabel()
+    {
+        if (_targetLang == "auto" && !string.IsNullOrEmpty(_resolvedTarget) && !string.IsNullOrWhiteSpace(_sourceText))
+            return "自动 · " + Languages.GetName(_resolvedTarget);
+        return Languages.GetName(_targetLang, isSource: false);
+    }
+
+    private void OnHeaderPointerDown(PointerEvent e)
+    {
+        if (e.Button == PointerButtons.Left)
+            HostWindow?.BeginDragMove();
+    }
+
+    private void OnComposerKeyDown(KeyEvent e)
+    {
+        if (e.PhysicalKey == PhysicalKey.Enter && !e.Modifiers.HasFlag(KeyModifiers.Shift))
+        {
+            e.PreventDefault();
+            Ctrl.SubmitTranslation();
+        }
+        else if (e.PhysicalKey == PhysicalKey.Escape)
+        {
+            Ctrl.HideMainWindow();
+        }
+    }
+
+    private void OnRootKeyDown(KeyEvent e)
+    {
+        if (e.PhysicalKey == PhysicalKey.Escape)
+        {
+            Ctrl.HideMainWindow();
+        }
+    }
+
+    private void OnSourceLangChanged(string value)
+    {
+        Ctrl.SourceLang.Value = value;
+        if (!string.IsNullOrWhiteSpace(Ctrl.SourceText.Peek()))
+            Ctrl.SubmitTranslation();
+    }
+
+    private void OnTargetLangChanged(string value)
+    {
+        Ctrl.TargetLang.Value = value;
+        if (!string.IsNullOrWhiteSpace(Ctrl.SourceText.Peek()))
+            Ctrl.SubmitTranslation();
+    }
+
+    private void OnSwapLanguages() => Ctrl.SwapLanguages();
+    private void OnTranslateClick() => Ctrl.SubmitTranslation();
+    private void OnScreenshotClick() => Ctrl.StartScreenshotTranslate(forceBubbleMode: false);
+    private void OnScreenshotBubbleClick() => Ctrl.StartScreenshotTranslate(forceBubbleMode: true);
+    private void OnToggleHistory() => Ctrl.ShowHistory.Value = !Ctrl.ShowHistory.Peek();
+    private void OnToggleTheme() => Ctrl.ToggleThemeQuick();
+    private void OnOpenSettings() => Ctrl.OpenSettingsWindow();
+    private void OnTogglePin() => Ctrl.TogglePinned();
+    private void OnCloseClick() => Ctrl.HideMainWindow();
+    private void OnToggleCard(string id) => Ctrl.ToggleCardCollapsed(id);
+    private void OnRetryCard(string id) => Ctrl.RetryProvider(id);
+
+    private void OnClearSource()
+    {
+        Reactive.Batch(() =>
+        {
+            Ctrl.SourceText.Value = string.Empty;
+            Ctrl.Cards.Value = [];
+            Ctrl.DetectedLang.Value = string.Empty;
+            Ctrl.StatusBanner.Value = string.Empty;
+        });
+    }
+
+    private void OnCopySource() => OnCopyText("source", Ctrl.SourceText.Peek());
+
+    private void OnCopyText(string key, string text)
+    {
+        if (string.IsNullOrEmpty(text)) return;
+        _ = Platform.Clipboard.SetTextAsync(text);
+        CopiedKey = key;
+        _ = ClearCopiedBadgeAsync(key);
+    }
+
+    private async Task ClearCopiedBadgeAsync(string expectedKey)
+    {
+        await Task.Delay(1200);
+        Ctrl.PostToUi(() =>
+        {
+            if (CopiedKey == expectedKey)
+                CopiedKey = string.Empty;
+        });
+    }
+
+    private void OnSelectHistory(HistoryItem item)
+    {
+        Ctrl.ShowHistory.Value = false;
+        Ctrl.SubmitTranslation(item.SourceText);
+    }
+
+    private void OnClearHistory()
+    {
+        Ctrl.Store.ClearHistory();
+        Ctrl.HistoryItems.Value = [];
+    }
+
+    private static string Truncate(string s, int max)
+    {
+        var oneLine = s.Replace("\r", " ").Replace("\n", " ").Trim();
+        return oneLine.Length <= max ? oneLine : oneLine[..max] + "…";
+    }
+}
+
+<style>
+    .bubble-shell {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow: hidden;
+    }
+
+    .header-bar {
+        height: 38px;
+        user-select: none;
+    }
+
+    .drag-strip {
+        height: 100%;
+        cursor: move;
+    }
+
+    .brand-mark {
+        width: 20px;
+        height: 20px;
+    }
+
+    .icon-btn {
+        width: 26px;
+        height: 26px;
+        border-radius: 6px;
+        color: var(--muted-foreground);
+    }
+
+    .icon-btn-active {
+        color: #2f7fe8;
+        background-color: rgba(47, 127, 232, 0.14);
+    }
+
+    .composer-input {
+        min-height: 54px;
+        max-height: 112px;
+        background-color: transparent;
+        border: none;
+        outline: none;
+        font-size: 14px;
+        line-height: 1.55;
+        color: var(--foreground);
+        padding: 4px 2px;
+        resize: none;
+    }
+
+    .lang-trigger {
+        height: 26px;
+        padding: 0 8px;
+        border-radius: 6px;
+        border: none;
+        background-color: var(--muted);
+        min-width: 72px;
+    }
+
+    .swap-btn {
+        width: 24px;
+        height: 24px;
+        border-radius: 6px;
+        color: var(--muted-foreground);
+    }
+
+    .submit-btn {
+        width: 26px;
+        height: 26px;
+        border-radius: 13px;
+        background-color: #2f7fe8;
+        color: #ffffff;
+    }
+
+    .divider-line {
+        height: 1px;
+        background-color: var(--border);
+    }
+
+    .results-scroll {
+        scrollbar-width: thin;
+    }
+
+    .result-card {
+        background-color: var(--muted);
+        border-radius: 10px;
+        cursor: default;
+    }
+
+    .result-text {
+        font-size: 14px;
+        line-height: 1.65;
+        user-select: text;
+        white-space: pre-wrap;
+    }
+
+    .streaming-badge {
+        color: #2f7fe8;
+        font-weight: 500;
+    }
+
+    .dict-pos {
+        color: #2f7fe8;
+        min-width: 26px;
+    }
+
+    .dict-examples {
+        border-top: 1px solid var(--border);
+    }
+
+    .card-action-btn {
+        width: 24px;
+        height: 24px;
+        border-radius: 6px;
+        color: var(--muted-foreground);
+    }
+
+    .chip-sep {
+        width: 1px;
+        height: 14px;
+        background-color: var(--border);
+        margin: 0 3px;
+    }
+
+    .naming-chip {
+        padding: 2px 7px;
+        border-radius: 5px;
+        background-color: var(--background);
+        color: var(--muted-foreground);
+        cursor: pointer;
+    }
+
+    .naming-chip:hover {
+        color: var(--foreground);
+    }
+
+    .naming-chip-copied {
+        background-color: rgba(47, 127, 232, 0.16);
+        color: #2f7fe8;
+    }
+
+    .quick-action-card {
+        background-color: var(--muted);
+        border: 1px solid var(--border);
+        cursor: pointer;
+    }
+
+    .quick-action-card:hover {
+        border-color: #2f7fe8;
+    }
+
+    .quick-icon-wrap {
+        width: 32px;
+        height: 32px;
+        background-color: rgba(47, 127, 232, 0.14);
+        color: #2f7fe8;
+    }
+
+    .history-card {
+        background-color: var(--muted);
+        cursor: pointer;
+    }
+
+    .history-card:hover {
+        border: 1px solid #2f7fe8;
+    }
+
+    .history-src {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .history-provider {
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+    .history-dst {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+</style>

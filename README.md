@@ -1,0 +1,174 @@
+<h1 align="center">SottoAwA</h1>
+
+<p align="center">
+  <strong>基于 AwAUI 与 .NET NativeAOT 打造的超轻量原生桌面翻译助手</strong>
+</p>
+
+<p align="center">
+  <strong>简体中文</strong> · <a href="README_EN.md">English</a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Framework-AwAUI%200.3-2F7FE8" alt="AwAUI">
+  <img src="https://img.shields.io/badge/.NET-11%20NativeAOT-512BD4" alt=".NET NativeAOT">
+  <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6" alt="Windows">
+  <img src="https://img.shields.io/badge/Single%20EXE-13.6%20MB-success" alt="Binary Size">
+  <img src="https://img.shields.io/badge/Memory-~26%20MB-brightgreen" alt="Memory">
+  <img src="https://img.shields.io/badge/License-MIT-lightgrey" alt="License">
+</p>
+
+<p align="center">
+  多引擎同屏对比 · 网易有道风格截图原地译图 · 零依赖本机离线 OCR · 多屏无缝框选 · 13.6 MB 单文件 NativeAOT
+</p>
+
+---
+
+## 界面预览
+
+### 1. 翻译主气泡（多引擎对比 · 词典音标 · 开发者命名一键复制）
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/images/bubble-light.png" alt="浅色模式多引擎对比" width="100%" />
+      <br /><sub>浅色模式 · 多引擎同屏对比 & 置顶高亮</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/images/bubble-dark-dict.png" alt="深色模式词典与命名转换" width="100%" />
+      <br /><sub>深色模式 · 英文词典音标例句 & 变量命名芯片</sub>
+    </td>
+  </tr>
+</table>
+
+### 2. 截图原地覆盖翻译（支持左右对照 & 原文自由拖选复制）
+
+<p align="center">
+  <img src="docs/images/screenshot-overlay.png" alt="截图原地覆盖翻译与左右对照" width="100%" />
+</p>
+
+### 3. 双栏设置面板（自定义全局快捷键 & 引擎开关 & 开机自启）
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/images/settings-engines.png" alt="翻译引擎开关" width="100%" />
+      <br /><sub>简洁翻译引擎管理</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/images/settings-hotkeys.png" alt="自定义全局快捷键" width="100%" />
+      <br /><sub>交互式全局快捷键录制与冲突状态检测</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## 核心特性
+
+### 1. 极致轻量与原生性能（NativeAOT 优化）
+- **纯 C# 原生渲染**：基于 [AwAUI](https://awaui.com/)（Shadcn + Tailwind v4 + Lucide），**零 WebView / Electron 捆绑**，`.awaui` 模板与 JSON 序列化全部在编译期通过 Roslyn 源码生成，实现零反射 NativeAOT。
+- **单文件极小体积**：NativeAOT 发布后仅 **1 个独立 `SottoAwA.exe`（约 13.6 MB）**，免安装 .NET 运行时，拷贝即用。
+- **超低内存占用**：默认启用低内存软件渲染器（支持 `--gpu` 切换 GPU 渲染），冷启动约 **240 ms**，私有内存仅 **~26–30 MB**；隐藏至系统托盘时自动触发 `UIHost.TrimMemory(true)` 主动回收闲置内存。
+- **零体积离线 OCR**：按需调用 Windows 系统内置 `Windows.Media.Ocr`，空闲 20 秒自动退出释放进程，**0 KB 安装包增量、0 MB 静息内存**。
+
+### 2. 网易有道风格 · 截图原地覆盖翻译
+- **原生多屏同步冻结**：使用纯 Win32 GDI `EnumDisplayMonitors` + `BitBlt` 一次捕获全部显示器（支持多屏、负坐标副屏与混合 DPI）；主窗在 A 屏触发，鼠标移到 B 屏即可直接框选，结果窗就地弹出在目标屏幕。
+- **智能色彩采样覆盖**：采样每段文字外圈 2px 主导背景色及 WCAG AA 高对比度前景色，在截图上方直接叠加清晰原生译文块。
+- **多种阅读与复制方式**：
+  - **左右对照开关**：一键切换「原地覆盖译图」与「左原图 / 右译图」对照；
+  - **原文自由选中复制**：原图上支持直接拖选或双击复制单句原文；点击工具栏「原文」可展开底部双栏只读文本框，自由拖选任意单词或一键复制全文；
+  - **一键导出**：支持复制译图（`Ctrl+C`）、保存 PNG（`Ctrl+S`）、一键送入主气泡多引擎对比。
+
+### 3. 免密钥多引擎对比 + 自定义大模型
+- **微软翻译（Edge 免密钥）**：采用 Edge 免授权直连批量接口，国内直连速度快，截图翻译原生支持 JSON 数组批量一一对齐、零串行错位。
+- **有道翻译与词典（免密钥）**：单英文词自动呈现英/美音标、词性释义与双语例句，句子自动走加密会话翻译。
+- **Google 翻译（免密钥）**：集成 Chrome 扩展批量接口与 `gtx` 双通道自动回退。
+- **Bilibili IndexTranslate（免密钥）**：开源翻译大模型，支持实时 SSE 流式输出。
+- **OpenAI 兼容接口**：可自定义 Base URL、模型名与 API Key（密钥托管至 Windows 凭据管理器，支持 OpenAI / DeepSeek / SiliconFlow / 本地 Ollama），支持 **翻译 / 润色 / 总结** 三种模式。
+
+### 4. 为效率打磨的桌面细节
+- **开发者命名转换**：英文短语译文自动生成 `camelCase`、`PascalCase`、`snake_case`、`CONSTANT_CASE`、`kebab-case` 一键复制芯片。
+- **自定义全局快捷键**：在「设置 → 全局快捷键」中支持直接按键录制、清除、恢复默认，并实时显示生效/冲突状态。
+- **划词翻译**：带剪贴板文本备份与恢复保护的快捷取词。
+- **开机静默自启 & 托盘常驻**：设置页一键开关 `HKCU` 开机自启（无需管理员权限，自动以 `--minimized` 静默驻留托盘）；主窗置顶按钮提供醒目高亮状态反馈。
+
+---
+
+## 默认快捷键（可在设置中自定义）
+
+| 功能 | 默认快捷键 | 说明 |
+| :--- | :--- | :--- |
+| 翻译主气泡 | `Ctrl + Alt + A` | 呼出 / 隐藏主窗口，`Enter` 翻译、`Shift + Enter` 换行、`Esc` 隐藏 |
+| 截图翻译 | `Ctrl + Alt + S` | 全屏冻结框选（支持跨多屏），右键或 `Esc` 取消 |
+| 划词翻译 | `Ctrl + Alt + D` | 读取当前选中文本并弹出翻译结果 |
+
+---
+
+## 快速构建与运行
+
+### 环境要求
+- [.NET 11 SDK](https://dotnet.microsoft.com/)（Windows 10 / 11 x64）
+- 如需编译 **NativeAOT 单文件**：安装 Visual Studio C++ 生成工具（`Microsoft.VisualStudio.Component.VC.Tools.x86.x64` + Windows 11 SDK）
+
+### 开发运行
+```powershell
+dotnet run --project SottoAwA.csproj
+
+# 可选参数：
+# --gpu        启用 GPU 渲染器（默认使用低内存软件渲染器）
+# --minimized  启动后静默最小化到系统托盘
+```
+
+### 发布精简版（需本机 .NET 运行时，约 9.5 MB）
+```powershell
+dotnet publish SottoAwA.csproj -c Release -r win-x64 --self-contained false -o publish/win-x64-fdd
+```
+
+### 发布 NativeAOT 单文件原生可执行程序（零依赖，约 13.6 MB）
+```powershell
+dotnet publish SottoAwA.csproj -c Release -r win-x64 -p:NativeAot=true -o publish/win-x64-aot
+```
+
+---
+
+## 项目结构
+
+```text
+SottoAwA/
+├── Program.cs                        # 应用入口、渲染器选择、--minimized 静默启动
+├── Core/
+│   ├── Models.cs                     # 数据模型与源生成 JSON 上下文 (AppJsonContext)
+│   ├── AppController.cs              # 多窗口、热键、托盘、翻译编排与内存回收中枢
+│   ├── HotKeyParser.cs               # 零反射全局快捷键解析与格式化
+│   ├── LangDetector.cs               # 轻量语种检测 & 开发者命名转换
+│   └── SettingsStore.cs              # 本地配置、最近 50 条历史与系统密钥托管
+├── Platform/
+│   ├── Win32ScreenCapture.cs         # 纯 Win32 GDI 多屏截屏直出 AwAUI Bitmap
+│   ├── WindowsOcrEngine.cs           # 按需唤醒 & 空闲自动回收的 Windows.Media.Ocr 引擎
+│   ├── Win32SelectionReader.cs       # 剪贴板保护划词取词、系统主题检测与托盘图标生成
+│   └── Win32AutoStart.cs             # 免管理员权限 HKCU 开机自启管理
+├── Services/
+│   ├── MicrosoftEdgeProvider.cs      # 微软 Edge 免密钥批量翻译
+│   ├── YoudaoWebProvider.cs          # 有道免密钥翻译与英文词典查询
+│   ├── GoogleTranslateProvider.cs    # Google 批量 + gtx 双通道翻译
+│   ├── OpenAiProviders.cs            # Bilibili IndexTranslate & OpenAI 兼容 SSE 流式翻译
+│   ├── ImageTranslateEngine.cs       # OCR 区域合并、色彩采样与批量译图编排
+│   └── TranslationOrchestrator.cs    # 多引擎并发调度
+└── UI/
+    ├── TranslationBubble.awaui       # 主翻译气泡与历史抽屉
+    ├── SnipOverlayView.awaui         # 120fps 零重建全屏截图框选遮罩
+    ├── ImageOverlayView.awaui        # 有道风格原地覆盖译图、左右对照与原文选中抽屉
+    ├── SettingsView.awaui            # 双栏设置页与快捷键录制器
+    └── BrandIcons.cs                 # 内置静态 SVG 图标缓存
+```
+
+---
+
+## 致谢
+
+- [AwAUI](https://awaui.com/)：提供了现代、高性能、原生支持 NativeAOT 的纯 C# UI 引擎与 Shadcn 组件生态。
+- [Sotto](https://github.com/doyuli/sotto)：本项目的视觉设计语言、多引擎对比交互与截图原地译图思路深受 Sotto 启发。
+
+## 开源许可
+
+本项目采用 [MIT](LICENSE) 开源协议。

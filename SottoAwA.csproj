@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>SottoAwA</RootNamespace>
+    <AssemblyName>SottoAwA</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Prevent Shadcn vs Fluent tag collisions -->
+    <AwAUIMarkupBuiltInNamespaces>none</AwAUIMarkupBuiltInNamespaces>
+
+    <!-- NativeAOT & Size/Memory optimization -->
+    <IsAotCompatible>true</IsAotCompatible>
+    <PublishAot Condition="'$(NativeAot)' == 'true'">true</PublishAot>
+    <AwAUIGpuRenderer Condition="'$(NativeAot)' == 'true' and '$(EnableGpu)' != 'true'">false</AwAUIGpuRenderer>
+    <InvariantGlobalization Condition="'$(NativeAot)' == 'true'">true</InvariantGlobalization>
+    <InvariantTimezone Condition="'$(NativeAot)' == 'true'">true</InvariantTimezone>
+    <OptimizationPreference Condition="'$(NativeAot)' == 'true'">Size</OptimizationPreference>
+    <StripSymbols Condition="'$(NativeAot)' == 'true'">true</StripSymbols>
+    <DebugType Condition="'$(Configuration)' == 'Release'">None</DebugType>
+    <DebugSymbols Condition="'$(Configuration)' == 'Release'">false</DebugSymbols>
+    <StackTraceSupport Condition="'$(NativeAot)' == 'true'">false</StackTraceSupport>
+    <UseSystemResourceKeys Condition="'$(NativeAot)' == 'true'">true</UseSystemResourceKeys>
+    <IlcFoldIdenticalMethodBodies Condition="'$(NativeAot)' == 'true'">all</IlcFoldIdenticalMethodBodies>
+    <IlcGenerateCompleteTypeMetadata Condition="'$(NativeAot)' == 'true'">false</IlcGenerateCompleteTypeMetadata>
+    <EventSourceSupport Condition="'$(NativeAot)' == 'true'">false</EventSourceSupport>
+    <MetricsSupport Condition="'$(NativeAot)' == 'true'">false</MetricsSupport>
+    <StartupHookSupport Condition="'$(NativeAot)' == 'true'">false</StartupHookSupport>
+    <AutoreleasePoolSupport>false</AutoreleasePoolSupport>
+    <HttpActivityPropagationSupport>false</HttpActivityPropagationSupport>
+    <MetadataUpdaterSupport Condition="'$(NativeAot)' == 'true'">false</MetadataUpdaterSupport>
+    <!-- Lower GC memory footprint for background tray utility -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AwAUI.Desktop.App" Version="0.3.28" />
+    <PackageReference Include="AwAUI.Markup" Version="0.3.28" />
+    <PackageReference Include="AwAUI.Shadcn" Version="0.3.28" />
+    <PackageReference Include="AwAUI.Tailwind" Version="0.3.28" />
+    <PackageReference Include="AwAUI.Icons.Lucide" Version="0.3.28" />
+    <PackageReference Include="AwAUI.DevTools" Version="0.3.28" Condition="'$(Configuration)' == 'Debug'" />
+  </ItemGroup>
+</Project>
